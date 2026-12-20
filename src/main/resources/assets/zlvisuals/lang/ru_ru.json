@@ -54,5 +54,6 @@
   "key.zlvisuals.tilekeys": "HUD · Клавиши",
   "key.zlvisuals.tilegraph": "HUD · Скорость",
   "key.zlvisuals.tileclock": "HUD · Часы",
-  "key.zlvisuals.tilebag": "HUD · Инвентарь"
+  "key.zlvisuals.tilebag": "HUD · Инвентарь",
+  "key.zlvisuals.tilesupplies": "HUD · Запасы"
 }

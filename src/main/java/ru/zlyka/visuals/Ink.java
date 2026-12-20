@@ -39,7 +39,7 @@ final class Ink {
   static void box(DrawContext g, int x, int y, int w, int h, int color) {
     if (color == GLASS) {
       Face.round(g, x - 1, y + 1, w + 2, h + 1, 6, 0x26000000);
-      Face.round(g, x, y, w, h, 4, ((opacity * 255 / 100) << 24) | 0x0c0d12);
+      Face.round(g, x, y, w, h, 6, ((opacity * 255 / 100) << 24) | 0x0a0e1e);
     } else Face.round(g, x, y, w, h, 3, color);
   }
 

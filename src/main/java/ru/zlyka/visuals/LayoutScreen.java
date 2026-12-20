@@ -12,7 +12,7 @@ import net.minecraft.text.Text;
 final class LayoutScreen extends Screen {
   enum Part {
     BRAND("Статус", 240, 21, 7, 7),
-    TARGET("Цель", 153, 102, 0, -94),
+    TARGET("Цель", 153, 106, 0, -94),
     ROUTE("Навигация", 165, 64, 7, 108),
     COOLDOWNS("Перезарядки", 132, 71, 402, 7),
     POSITION("Координаты", 177, 20, 7, 32),
@@ -23,7 +23,8 @@ final class LayoutScreen extends Screen {
     KEYS("Клавиши", 76, 96, -130, 7),
     GRAPH("Скорость", 110, 33, 7, 59),
     CLOCK("Часы", 76, 20, 127, 59),
-    BAG("Инвентарь", 179, 78, -7, -26);
+    BAG("Инвентарь", 179, 78, -7, -26),
+    SUPPLIES("Запасы", 148, 24, 7, 217);
     boolean shown;
     final String title;
     final int w, h, x, y;

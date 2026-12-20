@@ -54,5 +54,6 @@
   "key.zlvisuals.tilekeys": "HUD · Keys",
   "key.zlvisuals.tilegraph": "HUD · Graph",
   "key.zlvisuals.tileclock": "HUD · Clock",
-  "key.zlvisuals.tilebag": "HUD · Bag"
+  "key.zlvisuals.tilebag": "HUD · Bag",
+  "key.zlvisuals.tilesupplies": "HUD · Supplies"
 }

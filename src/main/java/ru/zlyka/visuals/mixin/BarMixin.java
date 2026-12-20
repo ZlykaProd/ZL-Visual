@@ -10,6 +10,14 @@ import ru.zlyka.visuals.Visuals;
 
 @Mixin(InGameHud.class)
 abstract class BarMixin {
+  @Inject(method = "renderStatusEffectOverlay", at = @At("HEAD"), cancellable = true)
+  private void zl$potions(
+      DrawContext g,
+      net.minecraft.client.render.RenderTickCounter ticks,
+      org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+    if (Visuals.replacesEffects()) ci.cancel();
+  }
+
   @Inject(method = "renderHealthBar", at = @At("HEAD"), cancellable = true)
   private void zl$health(
       DrawContext g,

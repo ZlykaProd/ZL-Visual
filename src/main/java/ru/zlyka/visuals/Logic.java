@@ -8,6 +8,36 @@ import java.util.regex.Pattern;
 final class Logic {
   private Logic() {}
 
+  static final class MenuMemory {
+    record Position(int offset, int page, String expanded) {}
+
+    private final java.util.Map<Integer, Position> positions = new java.util.HashMap<>();
+    private int last;
+
+    void leave(int section, int offset, int page, String expanded, boolean searching) {
+      last = section;
+      if (!searching) positions.put(section, new Position(offset, page, expanded));
+    }
+
+    int last() {
+      return last;
+    }
+
+    Position position(int section) {
+      return positions.getOrDefault(section, new Position(0, 0, ""));
+    }
+  }
+
+  static int navY(int slot) {
+    return 88 + slot * 32 + (slot >= 3 ? 26 : 0) + (slot >= 7 ? 26 : 0);
+  }
+
+  static int adjacent(int[] order, int current, int direction) {
+    for (int i = 0; i < order.length; i++)
+      if (order[i] == current) return order[Math.floorMod(i + direction, order.length)];
+    return order[0];
+  }
+
   record Point(int x, int y, int z) {
     String xyz() {
       return x + " " + y + " " + z;

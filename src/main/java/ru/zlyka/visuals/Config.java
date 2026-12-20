@@ -14,6 +14,9 @@ final class Config {
   static final int[] COLORS = {0xff5ae4ca, 0xff9cb7ff, 0xffffad68, 0xfff497c2, 0xfff4f6ff};
   static final String[] TINTS = {"Мята", "Индиго", "Янтарь", "Сакура", "Белый"};
   static final int[] GOALS = {30, 45, 60, 90, 120, 144, 165, 240};
+  java.util.Set<String> favorites = new java.util.LinkedHashSet<>();
+  boolean keepIcons, cleanHud = true, damageTrail = true, armorWarning = true;
+  int warnPercent = 15, targetTicks = 64;
   boolean hud = true, timers = true, food = true, events = true, markers = true, meter = true;
   boolean noFog, noFire, skin = true, ambient, reconnect;
   int cross = 1,
@@ -137,6 +140,10 @@ final class Config {
   }
 
   void validate() {
+    if (favorites == null) favorites = new java.util.LinkedHashSet<>();
+    favorites.removeIf(x -> x == null || x.length() > 80);
+    warnPercent = Math.clamp(warnPercent, 5, 50);
+    targetTicks = Math.clamp(targetTicks, 10, 160);
     trailGlow = Math.clamp(trailGlow, 1, 10);
     haloGlow = Math.clamp(haloGlow, 1, 10);
     ringGlow = Math.clamp(ringGlow, 1, 10);

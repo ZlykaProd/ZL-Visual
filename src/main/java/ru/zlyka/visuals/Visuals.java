@@ -12,6 +12,16 @@ import net.minecraft.util.math.RotationAxis;
 import net.minecraft.world.dimension.DimensionType;
 
 public final class Visuals {
+  public static boolean replacesEffects() {
+    var c = net.minecraft.client.MinecraftClient.getInstance();
+    return cfg != null
+        && !cfg.keepIcons
+        && !LayoutScreen.Part.POTIONS.tile().hidden
+        && c.currentScreen == null
+        && c.player != null
+        && c.player.getStatusEffects().size() <= 4;
+  }
+
   public static boolean gauges() {
     return cfg != null && cfg.gauges;
   }

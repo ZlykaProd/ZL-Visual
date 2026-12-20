@@ -29,11 +29,87 @@ final class Panel extends Screen {
     "Мир",
     "HUD",
     "Фильтры",
-    "Конфиги"
+    "Конфиги",
+    "Избранное",
+    "Раскладки"
   };
+  private static final int[] NAV = {0, 10, 1, 7, 8, 9, 3, 2, 4, 5, 6};
+
+  private static int navY(int slot) {
+    return Logic.navY(slot);
+  }
+
+  private static final Logic.MenuMemory memory = new Logic.MenuMemory();
+  private static String lastProfile = "";
+  private final List<Row> catalog = new ArrayList<>();
+
+  private void remember() {
+    memory.leave(tab, offset, page, expanded, !query.isEmpty() || typing);
+    if (tab == 12) lastProfile = selected;
+  }
+
+  private void restore() {
+    var pos = memory.position(tab);
+    offset = pos.offset();
+    page = pos.page();
+    expanded = pos.expanded();
+    if (tab == 12) {
+      selected = lastProfile;
+      refreshProfiles();
+    }
+  }
+
+  @Override
+  public void removed() {
+    finishDrag();
+    remember();
+    super.removed();
+  }
+
+  int currentTab() {
+    return tab;
+  }
+
+  int currentOffset() {
+    return offset;
+  }
+
+  String currentModule() {
+    return expanded;
+  }
+
+  private void beginSearch() {
+    remember();
+    fold();
+    typing = true;
+  }
+
+  private void clearSearch() {
+    typing = false;
+    query = "";
+    focus = -1;
+    fold();
+    restore();
+    update();
+  }
+
+  private void preset(HudPresets.Style style) {
+    HudPresets.apply(cfg, style);
+    flash("Раскладка применена   •   Для отмены нажмите «Вернуть»");
+  }
+
+  private void star(DrawContext g, int x, int y, boolean active) {
+    int color = active ? ACCENT : SUB;
+    for (int j = 0; j < 7; j++) {
+      int span = 1 + Math.min(j, 6 - j) * 2;
+      rect(g, x + 7 - span, y + 2 * j, 2 * span, 2, color);
+      if (!active && span >= 3) rect(g, x + 9 - span, y + 2 * j, 2 * span - 4, 2, SHADE);
+    }
+  }
+
   static final String[] SHAPES = {"Обычный", "Крест", "Точка", "Крест •", "Т-форма"};
   private int ACCENT;
-  private static final int DARK = 0xff121215, SHADE = 0xff19191e;
+  private static final int DARK = 0xf60c0e18, SHADE = 0xff191e2e;
   private static final int W = 964,
       H = 604,
       SIDE = 204,
@@ -215,7 +291,7 @@ final class Panel extends Screen {
 
   private void use(String... names) {
     for (var n : names)
-      for (var r : rows)
+      for (var r : catalog)
         if (r.name.equals(n)) {
           option(n, r.toggle == null ? r.value : r.toggle ? "Вкл" : "Выкл", r.action);
           break;
@@ -270,6 +346,31 @@ final class Panel extends Screen {
           cfg.ringGlow * 10 + " %",
           d -> cfg.ringGlow = cycle(cfg.ringGlow, d, 1, 10));
     switch (k) {
+      case "hud", "tileTARGET" -> {
+        option(
+            "Удержание",
+            cfg.targetTicks / 20f + " с",
+            d -> cfg.targetTicks = Math.clamp(cfg.targetTicks + 2 * d, 10, 160));
+        option(
+            "След урона",
+            cfg.damageTrail ? "Вкл" : "Выкл",
+            d -> cfg.damageTrail = !cfg.damageTrail);
+      }
+      case "tilePOTIONS" ->
+          option(
+              "Иконки игры",
+              cfg.keepIcons ? "Всегда" : "Авто",
+              d -> cfg.keepIcons = !cfg.keepIcons);
+      case "tileARMOR" -> {
+        option(
+            "Предупреждать",
+            cfg.armorWarning ? "Да" : "Нет",
+            d -> cfg.armorWarning = !cfg.armorWarning);
+        option(
+            "Прочность",
+            cfg.warnPercent + " %",
+            d -> cfg.warnPercent = Math.clamp(cfg.warnPercent + d, 5, 50));
+      }
       case "halo" -> {
         option(
             "Тема нимба",
@@ -371,6 +472,76 @@ final class Panel extends Screen {
     return -1;
   }
 
+  private record Slider(int value, int low, int high, IntConsumer set) {
+    float fraction() {
+      return (value - low) / (float) (high - low);
+    }
+  }
+
+  private Slider slider(String name) {
+    return switch (name) {
+      case "Удержание" -> new Slider(cfg.targetTicks, 10, 160, v -> cfg.targetTicks = v);
+      case "Прочность" -> new Slider(cfg.warnPercent, 5, 50, v -> cfg.warnPercent = v);
+      case "Яркость следа" -> new Slider(cfg.trailGlow, 1, 10, v -> cfg.trailGlow = v);
+      case "Яркость круга" -> new Slider(cfg.ringGlow, 1, 10, v -> cfg.ringGlow = v);
+      case "Яркость нимба" -> new Slider(cfg.haloGlow, 1, 10, v -> cfg.haloGlow = v);
+      case "Толщина" -> new Slider(cfg.trailWidth, 2, 14, v -> cfg.trailWidth = v);
+      case "Высота" -> new Slider(cfg.haloHeight, 12, 65, v -> cfg.haloHeight = v);
+      case "Радиус" ->
+          keyFor(expanded).equals("halo")
+              ? new Slider(cfg.haloSize, 18, 65, v -> cfg.haloSize = v)
+              : new Slider(cfg.radius, 1, 8, v -> cfg.radius = v);
+      case "Длина следа" -> new Slider(cfg.length, 6, 40, v -> cfg.length = v);
+      case "Время" -> new Slider(cfg.ringTime, 10, 60, v -> cfg.ringTime = v);
+      case "Радиус круга" -> new Slider(cfg.ringSize, 6, 30, v -> cfg.ringSize = v);
+      case "Зазор" -> new Slider(cfg.gap, 0, 6, v -> cfg.gap = v);
+      case "Скорость цвета" -> new Slider(cfg.waveSpeed, 1, 10, v -> cfg.waveSpeed = v);
+      case "Амплитуда" -> new Slider(cfg.power, 1, 10, v -> cfg.power = v);
+      case "Порог голода" -> new Slider(cfg.hunger, 2, 19, v -> cfg.hunger = v);
+      case "Порог здоровья" -> new Slider(cfg.heal, 2, 19, v -> cfg.heal = v);
+      case "Расстояние" -> new Slider(cfg.magnetic, 2, 14, v -> cfg.magnetic = v);
+      case "Частицы" -> new Slider(cfg.density, 1, 5, v -> cfg.density = v);
+      case "Заряд удара" -> new Slider(cfg.shiftCharge, 50, 100, v -> cfg.shiftCharge = v);
+      case "Пауза заброса" -> new Slider(cfg.rodPause, 5, 40, v -> cfg.rodPause = v);
+      case "Размер", "Непрозрачность" -> {
+        String k = keyFor(expanded);
+        if (!k.startsWith("tile")) yield new Slider(cfg.size, 2, 9, v -> cfg.size = v);
+        var tile = cfg.tile(k.substring(4));
+        yield name.equals("Размер")
+            ? new Slider(tile.scale, 60, 150, v -> tile.scale = v)
+            : new Slider(tile.opacity, 25, 100, v -> tile.opacity = v);
+      }
+      default -> null;
+    };
+  }
+
+  private Slider dragging;
+  private int trackStart;
+
+  private void slide(double x) {
+    double t = Math.clamp((x - trackStart) / 96., 0, 1);
+    dragging.set.accept(dragging.low + (int) Math.round(t * (dragging.high - dragging.low)));
+  }
+
+  private void finishDrag() {
+    if (dragging != null && !cfg.save()) flash("Ошибка записи настроек");
+    dragging = null;
+  }
+
+  @Override
+  public boolean mouseDragged(Click click, double dx, double dy) {
+    if (dragging == null) return super.mouseDragged(click, dx, dy);
+    slide((click.x() - l) / zoom);
+    return true;
+  }
+
+  @Override
+  public boolean mouseReleased(Click click) {
+    if (dragging == null) return super.mouseReleased(click);
+    finishDrag();
+    return true;
+  }
+
   private void drawOptions(DrawContext g, double x, double y) {
     int top = optionY();
     if (expandedIndex < 0 || top < TOP || top >= TOP + 4 * STEP) return;
@@ -389,7 +560,14 @@ final class Panel extends Screen {
       int xx = LEFT + 10 + j % 2 * 350, yy = top + 6 + j / 2 * 30;
       Face.round(g, xx, yy, 335, 28, 8, j == hot ? 0xff343641 : 0xff23242d);
       label(g, control.name, xx + 9, yy + 5, 15, true, PAPER);
-      String value = Face.clip(control.value, 155, 15, true);
+      var range = slider(control.name);
+      if (range != null) {
+        int n = Math.round(range.fraction() * 96);
+        Face.round(g, xx + 151, yy + 12, 96, 4, 2, 0xff484f65);
+        rect(g, xx + 151, yy + 12, n, 4, cfg.tone(.07 * j));
+        Face.round(g, xx + 146 + n, yy + 9, 10, 10, 5, PAPER);
+      }
+      String value = Face.clip(control.value, range == null ? 155 : 70, 15, true);
       label(
           g,
           value,
@@ -404,6 +582,8 @@ final class Panel extends Screen {
 
   Panel() {
     super(Text.literal("ZL Visuals"));
+    tab = memory.last();
+    restore();
   }
 
   @Override
@@ -417,6 +597,8 @@ final class Panel extends Screen {
   }
 
   private void tab(int next) {
+    finishDrag();
+    remember();
     query = "";
     typing = false;
     offset = 0;
@@ -428,7 +610,7 @@ final class Panel extends Screen {
     page = 0;
     focus = -1;
     until = 0;
-    if (tab == 12) refreshProfiles();
+    restore();
     update();
   }
 
@@ -459,17 +641,24 @@ final class Panel extends Screen {
     l = (width - W * zoom) / 2;
     t = (height - H * zoom) / 2;
     rows.clear();
+    catalog.clear();
     if (tab == 12) profileRows();
-    else if (query.isBlank()) populate(tab);
+    else if (query.isBlank() && tab != 13) populate(tab);
     else {
       int oldPage = page;
       for (int i = 0; i < 12; i++) populate(i);
+      populate(14);
       page = oldPage;
+      catalog.addAll(rows);
       var seen = new java.util.HashSet<String>();
       String q = query.strip().toLowerCase(java.util.Locale.ROOT);
       rows.removeIf(
-          r -> !r.name.toLowerCase(java.util.Locale.ROOT).contains(q) || !seen.add(r.name));
+          r ->
+              (tab == 13 && q.isEmpty() && !cfg.favorites.contains(r.name))
+                  || !r.name.toLowerCase(java.util.Locale.ROOT).contains(q)
+                  || !seen.add(r.name));
     }
+    if (catalog.isEmpty()) catalog.addAll(rows);
     settings();
     if (focus >= rows.size()) focus = -1;
     offset = Math.clamp(offset, 0, maxScroll());
@@ -481,30 +670,57 @@ final class Panel extends Screen {
 
   private void populate(int tab) {
     switch (tab) {
+      case 14 -> {
+        link(
+            "Арена",
+            "Цель, броня, запасы, эффекты и нажатия клавиш",
+            () -> preset(HudPresets.Style.ARENA));
+        link(
+            "Съёмка",
+            "Только координаты и часы с лёгким фоном",
+            () -> preset(HudPresets.Style.FILM));
+        link("Полная", "Все 14 виджетов в исходных позициях", () -> preset(HudPresets.Style.FULL));
+        link(
+            "Вернуть",
+            "Отменить последнее применение раскладки",
+            () ->
+                flash(
+                    HudPresets.undo(cfg)
+                        ? "Предыдущая раскладка восстановлена"
+                        : "Нет сохранённой раскладки"));
+        link(
+            "Редактор HUD",
+            "Изменить положение виджетов",
+            () -> client.setScreen(new LayoutScreen(this)));
+        toggle(
+            "Скрывать пустые",
+            cfg.cleanHud,
+            "Эффекты и перезарядки без записей",
+            () -> cfg.cleanHud = !cfg.cleanHud);
+        link("Конфиги", "Сохранить текущую раскладку в профиле", () -> tab(12));
+        link("Виджеты", "Настроить видимость и размер блоков", () -> tab(10));
+      }
       case 0 -> {
         link(
             "Редактор HUD",
-            "Перетащите блоки и меняйте масштаб колесом",
+            "Перенос и масштаб виджетов",
             () -> client.setScreen(new LayoutScreen(this)));
         toggle(
             "Панель цели",
             cfg.hud,
             "Здоровье, броня, расстояние и снаряжение",
             () -> cfg.hud = !cfg.hud);
+        link("Раскладки HUD", "Арена, съёмка, полная и отмена", () -> tab(14));
         toggle(
             "Таймеры",
             cfg.timers,
-            "Знак ≈ означает оценку по видимым действиям",
+            "≈ означает оценку по действиям",
             () -> cfg.timers = !cfg.timers);
-        toggle(
-            "Подсказки еды",
-            cfg.food,
-            "Возьмите еду в руку, чтобы увидеть насыщение",
-            () -> cfg.food = !cfg.food);
+        toggle("Подсказки еды", cfg.food, "Насыщение от еды в руке", () -> cfg.food = !cfg.food);
         toggle(
             "Координаты ивентов",
             cfg.events,
-            "Из системного чата и строки над хотбаром",
+            "Из чата и строки над хотбаром",
             () -> {
               cfg.events = !cfg.events;
               nav.event = null;
@@ -728,11 +944,7 @@ final class Panel extends Screen {
         toggle(
             "Круг прыжка", cfg.rings, "Двойная волна в точке отрыва", () -> cfg.rings = !cfg.rings);
         toggle("Нимб в F5", cfg.halo, "Светящийся обод над головой", () -> cfg.halo = !cfg.halo);
-        row(
-            "Тема эффектов",
-            themeName(),
-            "Общая тема. Отдельные цвета в настройках модулей",
-            this::theme);
+        row("Тема эффектов", themeName(), "Свой цвет задаётся в настройках", this::theme);
         row(
             "Яркость",
             cfg.glow * 10 + "%",
@@ -889,7 +1101,8 @@ final class Panel extends Screen {
           "Нажатия клавиш движения",
           "График скорости за 5 секунд",
           "Местное время компьютера",
-          "Содержимое 27 ячеек рюкзака"
+          "Содержимое 27 ячеек рюкзака",
+          "Тотемы, жемчуг и два вида золотых яблок"
         };
         for (var p : LayoutScreen.Part.values()) {
           var tile = p.tile();
@@ -990,7 +1203,8 @@ final class Panel extends Screen {
   }
 
   private int tabAt(double x, double y) {
-    return hit(x, y, 14, 78, 176, 11 * 41) ? (int) (y - 78) / 41 : -1;
+    for (int j = 0; j < NAV.length; j++) if (hit(x, y, 14, navY(j), 176, 31)) return NAV[j];
+    return -1;
   }
 
   private boolean closeAt(double x, double y) {
@@ -1012,12 +1226,21 @@ final class Panel extends Screen {
 
   @Override
   public boolean mouseClicked(Click click, boolean dbl) {
+    finishDrag();
     update();
     double x = (click.x() - l) / zoom, y = (click.y() - t) / zoom;
     if (!binding.isEmpty()) {
       if (click.button() > 1)
         assign(net.minecraft.client.util.InputUtil.Type.MOUSE.createFromCode(click.button()));
       else binding = "";
+      return true;
+    }
+    if (hit(x, y, 477, 16, 112, 38)) {
+      tab(13);
+      return true;
+    }
+    if (hit(x, y, 14, 503, 176, 35)) {
+      tab(14);
       return true;
     }
     if (hit(x, y, 10, 543, 184, 55)) {
@@ -1033,21 +1256,28 @@ final class Panel extends Screen {
     if (oi >= 0) {
       until = 0;
       var opt = controls.get(oi);
+      trackStart = LEFT + 10 + oi % 2 * 350 + 151;
+      if (click.button() == 0
+          && x >= trackStart - 6
+          && x <= trackStart + 102
+          && (dragging = slider(opt.name)) != null) {
+        slide(x);
+        return true;
+      }
       opt.change.accept(click.button() == 1 ? -1 : 1);
       cfg.save();
       update();
       return true;
     }
-    typing = hit(x, y, 602, 16, 286, 38);
-    if (typing) {
-      fold();
+    if (hit(x, y, 602, 16, 286, 38)) {
+      beginSearch();
       if (x >= 851 || click.button() == 1) {
-        query = "";
-        offset = 0;
-        focus = -1;
+        clearSearch();
       }
       return true;
     }
+    if (typing && query.isEmpty()) clearSearch();
+    else typing = false;
     if (closeAt(x, y)) {
       close();
       return true;
@@ -1064,6 +1294,14 @@ final class Panel extends Screen {
       if (tab != 12
           && !keyFor(rows.get(row).name).isEmpty()
           && y >= TOP + STEP * (visual(row) - offset) + 65) {
+        String name = rows.get(row).name;
+        if (x - LEFT - row % 2 * COL >= COL - 53) {
+          if (!cfg.favorites.add(name)) cfg.favorites.remove(name);
+          if (expanded.equals(name) && tab == 13) fold();
+          if (!cfg.save()) flash("Ошибка записи избранного");
+          update();
+          return true;
+        }
         open(row);
         click();
         return true;
@@ -1077,6 +1315,7 @@ final class Panel extends Screen {
   @Override
   public boolean mouseScrolled(double x, double y, double dx, double dy) {
     update();
+    if (dragging != null) return true;
     if (maxScroll() > 0) {
       offset = Math.clamp(offset + (dy < 0 ? 1 : -1), 0, maxScroll());
       focus = -1;
@@ -1127,18 +1366,15 @@ final class Panel extends Screen {
     }
     if (key.key() == GLFW_KEY_F && (key.modifiers() & GLFW_MOD_CONTROL) != 0) {
       if (tab == 12) tab(0);
-      fold();
-      typing = true;
+      beginSearch();
       return true;
     }
     if (key.key() == GLFW_KEY_ESCAPE && (naming || typing || !query.isEmpty())) {
-      typing = false;
-      query = "";
-      focus = -1;
-      offset = 0;
+      clearSearch();
       return true;
     }
     if (typing) {
+
       if (key.key() == GLFW_KEY_BACKSPACE) {
         if (!query.isEmpty())
           query = query.substring(0, query.offsetByCodePoints(query.length(), -1));
@@ -1160,18 +1396,13 @@ final class Panel extends Screen {
     update();
     switch (key.key()) {
       case GLFW_KEY_ESCAPE -> {
-        if (!expanded.isEmpty()) {
-          fold();
-          update();
-          return true;
-        }
         if (tab == 11) tab(4);
         else close();
       }
       case GLFW_KEY_TAB ->
           tab(
-              Math.floorMod(
-                  (tab == 11 ? 4 : tab) + ((key.modifiers() & GLFW_MOD_SHIFT) != 0 ? -1 : 1), 11));
+              Logic.adjacent(
+                  NAV, tab == 11 ? 4 : tab, (key.modifiers() & GLFW_MOD_SHIFT) != 0 ? -1 : 1));
       case GLFW_KEY_UP -> focus = focus <= 0 ? rows.size() - 1 : focus - 1;
       case GLFW_KEY_DOWN -> focus = rows.isEmpty() ? -1 : (focus + 1) % rows.size();
       case GLFW_KEY_LEFT -> activate(focus, -1);
@@ -1193,7 +1424,7 @@ final class Panel extends Screen {
     var item = rows.get(i);
     int ACCENT = cfg.tone((i % 2) * .24 + i / 2 * .08);
     int w = COL - 14, right = x + w - 18;
-    Face.round(g, x, y, w, 99, 15, hot ? 0xff29292f : SHADE);
+    Face.round(g, x, y, w, 99, 15, hot ? 0xff282f44 : SHADE);
     int span = 46;
     if (item.toggle != null) {
       boolean on = item.toggle;
@@ -1220,13 +1451,20 @@ final class Panel extends Screen {
       Face.round(g, x + 12, y + 67, w - 24, 26, 8, 0x0effffff);
       Face.icon(g, 6, x + 18, y + 70, 19, ACCENT);
       label(g, i == expandedIndex ? "Свернуть" : "Настройки", x + 44, y + 71, 14, true, ACCENT);
+      star(g, right - 16, y + 73, cfg.favorites.contains(item.name));
       var k = keys.get(keyFor(item.name));
       String value =
           k.isUnbound()
               ? "Бинд  ·  —"
               : Face.clip(k.getBoundKeyLocalizedText().getString(), 128, 14, true);
       label(
-          g, value, right - 6 - Math.round(Face.measure(value, 14, true)), y + 71, 14, true, MUTED);
+          g,
+          value,
+          right - 34 - Math.round(Face.measure(value, 14, true)),
+          y + 71,
+          14,
+          true,
+          MUTED);
       return;
     }
     String desc = item.hint;
@@ -1264,25 +1502,37 @@ final class Panel extends Screen {
     Face.round(g, -7, -3, W + 14, H + 15, 28, 0x40000000);
     Face.round(g, -2, -2, W + 4, H + 4, 23, 0xff333337);
     Face.round(g, 0, 0, W, H, 21, DARK);
-    Face.round(g, 0, 0, SIDE, H, 21, 0xff16161a);
-    rect(g, SIDE - 22, 0, 22, H, 0xff16161a);
+    Face.round(g, 0, 0, SIDE, H, 21, 0xfa121624);
+    rect(g, SIDE - 22, 0, 22, H, 0xfa121624);
     rect(g, SIDE, 0, 1, H, 0xff26262a);
     rect(g, SIDE, 70, W - SIDE, 1, 0xff29292e);
-    for (int j = 0; j < 88; j++) rect(g, SIDE + 1 + 8 * j, 69, 8, 2, cfg.tone(j / 88.));
-    Face.round(g, 23, 18, 36, 36, 12, ACCENT);
-    label(g, "ZL", 30, 24, 19, true, 0xff11151b);
-    label(g, "Visuals", 69, 21, 23, true, PAPER);
-    for (int i = 0; i < 11; i++) {
-      int yy = 78 + 41 * i;
+    for (int j = 0; j < 88; j++) rect(g, LEFT + 8 * j, 69, 8, 2, cfg.tone(j / 88.));
+    Face.round(g, 19, 14, 43, 38, 12, 0xff272d43);
+    m.pushMatrix();
+    m.translate(25, 24);
+    m.scale(1.38f);
+    Ink.logo(g, 0, 0, ACCENT);
+    m.popMatrix();
+    label(g, "Visuals", 72, 17, 24, true, PAPER);
+    label(g, "ЭКРАН", 24, 65, 13, true, SUB);
+    label(g, "ВИЗУАЛ", 24, 187, 13, true, SUB);
+    label(g, "ИНСТРУМЕНТЫ", 24, 341, 13, true, SUB);
+    for (int j = 0; j < NAV.length; j++) {
+      int i = NAV[j], yy = navY(j);
       boolean sel = query.isBlank() && (tab == 11 ? 4 : tab) == i;
-      if (sel) {
-        Face.round(g, 12, yy - 2, 180, 41, 14, 0x20000000 | (ACCENT & 0xffffff));
-        Face.round(g, 15, yy + 1, 174, 35, 11, ACCENT);
-      } else if (tabAt(x, y) == i) Face.round(g, 15, yy + 1, 174, 35, 11, 0xff26262c);
-      int c = sel ? 0xff11151b : 0xffc1c1c9;
-      Face.icon(g, i, 29, yy + 7, 23, c);
-      label(g, TABS[i], 63, yy + 9, 16, true, c);
+      if (sel || tabAt(x, y) == i)
+        Face.round(g, 14, yy, 176, 31, 10, sel ? 0x32000000 | (ACCENT & 0xffffff) : 0xff262939);
+      if (sel) Face.round(g, 14, yy + 7, 3, 19, 1, ACCENT);
+      int c = sel ? ACCENT : 0xffc7cede;
+      Face.icon(g, i, 29, yy + 6, 21, c);
+      label(g, TABS[i], 63, yy + 6, 16, true, c);
     }
+    Face.round(g, 15, 503, 174, 34, 10, tab == 14 ? ACCENT : 0xff252b3e);
+    Face.icon(g, 10, 29, 509, 21, tab == 14 ? DARK : ACCENT);
+    label(g, "Раскладки", 63, 510, 16, true, tab == 14 ? DARK : PAPER);
+    Face.round(g, 477, 16, 112, 38, 12, tab == 13 ? 0xff343b50 : 0xff222738);
+    star(g, 486, 28, true);
+    label(g, "Избранное", 505, 26, 14, true, tab == 13 ? ACCENT : PAPER);
     rect(g, 20, 540, 164, 1, 0xff303038);
     Face.round(g, 15, 552, 174, 38, 10, tab == 12 ? ACCENT : 0xff252630);
     Face.icon(g, 14, 29, 559, 23, tab == 12 ? DARK : ACCENT);
@@ -1323,7 +1573,17 @@ final class Panel extends Screen {
     }
     drawOptions(g, x, y);
     m.popMatrix();
-    if (rows.isEmpty()) label(g, "Ничего не найдено", LEFT, TOP + 18, 18, true, MUTED);
+    if (rows.isEmpty())
+      label(
+          g,
+          tab == 13 && query.isBlank()
+              ? "Нажмите ромб рядом с биндом, чтобы добавить модуль"
+              : "Ничего не найдено",
+          LEFT,
+          TOP + 18,
+          18,
+          true,
+          MUTED);
     if (maxScroll() > 0) {
       int th = 436 * 4 / (maxScroll() + 4);
       Face.round(g, 949, TOP, 4, 436, 2, 0xff303035);
@@ -1337,13 +1597,23 @@ final class Panel extends Screen {
             : tab == 5
                 ? "ЛКМ выбрать    •    ПКМ удалить"
                 : "ЛКМ вперёд    •    ПКМ назад    •    Ctrl + F для поиска";
-    if (hover >= 0 && hover < rows.size() && !alert) info = rows.get(hover).hint;
+    if (hover >= 0 && hover < rows.size() && !alert) {
+      info = rows.get(hover).hint;
+      if (tab != 12
+          && !keyFor(rows.get(hover).name).isEmpty()
+          && x - LEFT - hover % 2 * COL >= COL - 53
+          && y >= TOP + STEP * (visual(hover) - offset) + 65)
+        info =
+            cfg.favorites.contains(rows.get(hover).name)
+                ? "Убрать из избранного"
+                : "Добавить в избранное";
+    }
     if (!binding.isEmpty()) info = "Нажмите клавишу   •   Delete снять   •   Esc отменить";
     if (naming) info = "Введите имя нового профиля и нажмите Enter";
     boolean flash = System.nanoTime() < until;
     if (flash) info = notification;
     label(g, Face.clip(info, 590, 14, false), LEFT, 562, 14, false, flash || alert ? WARN : MUTED);
-    label(g, "ZL   /   1.3", 856, 561, 14, true, SUB);
+    label(g, "ZL   /   1.4", 856, 561, 14, true, SUB);
     m.popMatrix();
   }
 }

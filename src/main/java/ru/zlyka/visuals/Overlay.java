@@ -16,6 +16,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.EntityHitResult;
@@ -33,6 +34,32 @@ final class Overlay {
   private final Map<Identifier, Integer> own = new LinkedHashMap<>();
   private final Map<UUID, Integer> pearls = new HashMap<>();
   private LivingEntity target;
+  private float delayedHp, observedHp;
+  private int damageHold;
+  private final int[] supplies = new int[4];
+  private static final net.minecraft.item.Item[] ITEMS = {
+    Items.TOTEM_OF_UNDYING, Items.ENDER_PEARL, Items.GOLDEN_APPLE, Items.ENCHANTED_GOLDEN_APPLE
+  };
+  private final ItemStack[] icons =
+      Arrays.stream(ITEMS).map(ItemStack::new).toArray(ItemStack[]::new);
+  private boolean warned;
+  private int weakest = 100;
+
+  private void inventory(PlayerEntity player) {
+    weakest = 100;
+    for (int i = 2; i < GEAR.length; i++) {
+      var item = player.getEquippedStack(GEAR[i]);
+      if (item.isDamageable())
+        weakest =
+            Math.min(weakest, 100 * (item.getMaxDamage() - item.getDamage()) / item.getMaxDamage());
+    }
+    boolean low = cfg.armorWarning && weakest <= cfg.warnPercent && !ARMOR.tile().hidden;
+    if (low && !warned) notice("Броня изношена   •   " + weakest + " %");
+    warned = low;
+    if (SUPPLIES.tile().hidden) return;
+    for (int i = 0; i < ITEMS.length; i++) supplies[i] = player.getInventory().count(ITEMS[i]);
+  }
+
   private int lifetime, attack, lastSwing;
   private final ObservedEffects effects = new ObservedEffects();
   private final List<String> details = new ArrayList<>(4);
@@ -52,6 +79,8 @@ final class Overlay {
     java.util.Arrays.fill(speeds, 0);
     index = notifyTicks = 0;
 
+    warned = false;
+    Arrays.fill(supplies, 0);
     Meter.reset();
     target = null;
     own.clear();
@@ -85,6 +114,7 @@ final class Overlay {
     speeds[index] = (float) (20 * Math.hypot(me.getX() - me.lastX, me.getZ() - me.lastZ));
     index = (index + 1) % speeds.length;
     if (notifyTicks > 0) notifyTicks--;
+    inventory(me);
     advance(own);
     advance(pearls);
     effects.tick();
@@ -100,8 +130,10 @@ final class Overlay {
       if (e != target) {
         attack = lastSwing = 0;
         target = e;
+        delayedHp = observedHp = e.getHealth();
+        damageHold = 0;
       }
-      lifetime = 64;
+      lifetime = cfg.targetTicks;
     }
     if (target == null) return;
     if (--lifetime <= 0
@@ -112,6 +144,12 @@ final class Overlay {
       target = null;
       return;
     }
+    float now = target.getHealth();
+    if (now < observedHp) damageHold = 7;
+    observedHp = now;
+    if (damageHold > 0) damageHold--;
+    else delayedHp = Math.max(now, delayedHp - Math.max(.25f, target.getMaxHealth() * .025f));
+    delayedHp = Math.max(now, delayedHp);
     if (attack > 0) attack--;
     if (target instanceof PlayerEntity player) {
       if (player.handSwinging && (lastSwing == 0 || player.handSwingTicks < lastSwing))
@@ -205,14 +243,24 @@ final class Overlay {
             String ping =
                 c.isInSingleplayer() ? "SOLO" : entry == null ? "—" : entry.getLatency() + " ms";
             int a = cfg.accent();
-            box(g, 0, 0, 21, 21, GLASS);
-            Face.icon(g, 7, 2, 2, 17, a);
-            box(g, 24, 0, 216, 21, GLASS);
-            text(g, "ZL Visuals", 30, 7, a);
-            for (int x : new int[] {82, 131, 186}) rect(g, x, 5, 1, 11, 0x55ffffff);
-            center(g, fit("FPS " + c.getCurrentFps(), 44), 107, 7, PAPER);
-            center(g, fit(ping.equals("SOLO") ? "Solo" : "Ping " + ping, 50), 159, 7, PAPER);
-            center(g, "TPS " + Meter.tps(), 213, 7, cfg.tone(.18));
+            box(g, 0, 0, 91, 21, GLASS);
+            PlayerSkinDrawer.draw(g, p.getSkin(), 4, 4, 13);
+            text(g, "ZL", 22, 7, a);
+            text(g, "Visuals", 36, 7, PAPER);
+            Face.icon(g, 7, 72, 4, 13, cfg.tone(.13));
+            box(g, 94, 0, 146, 21, GLASS);
+            for (int x : new int[] {141, 193}) rect(g, x, 6, 1, 9, 0x44ffffff);
+            center(g, fit(c.getCurrentFps() + " FPS", 43), 118, 7, PAPER);
+            for (int j = 0; j < 3; j++)
+              rect(
+                  g,
+                  147 + j * 3,
+                  12 - j * 2,
+                  2,
+                  3 + j * 2,
+                  entry != null && entry.getLatency() > 140 ? RED : cfg.tone(.14));
+            center(g, fit(ping, 34), 174, 7, PAPER);
+            center(g, fit(Meter.tps() + " TPS", 43), 217, 7, cfg.tone(.25));
           });
     if (cfg.hud && target != null && target.isAlive()) TARGET.draw(g, () -> target(g, c, 0, 0));
     ROUTE.draw(
@@ -233,7 +281,7 @@ final class Overlay {
             }
           }
         });
-    if (cfg.timers)
+    if (cfg.timers && (!cfg.cleanHud || !own.isEmpty()))
       COOLDOWNS.draw(
           g,
           () -> {
@@ -283,10 +331,27 @@ final class Overlay {
             }
           });
     if (!p.isSpectator()) {
+      SUPPLIES.draw(
+          g,
+          () -> {
+            box(g, 0, 0, 148, 24, GLASS);
+            for (int i = 0; i < 4; i++) {
+              int x = 3 + i * 36;
+              if (i > 0) rect(g, x - 1, 5, 1, 14, 0x35ffffff);
+              g.drawItem(icons[i], x, 4);
+              center(
+                  g,
+                  fit("" + supplies[i], 18),
+                  x + 25,
+                  8,
+                  supplies[i] == 0 ? SUB : cfg.tone(.08 * i));
+            }
+          });
       ARMOR.draw(
           g,
           () -> {
             title(g, 2, "Броня", 105, 46);
+            if (weakest < 100) end(g, weakest + " %", 99, 5, warned ? RED : PAPER);
             g.getMatrices().pushMatrix();
             g.getMatrices().translate(0, 16);
             for (int i = 0; i < 4; i++) {
@@ -307,7 +372,14 @@ final class Overlay {
                   item.isDamageable()
                       ? 1 - item.getDamage() / (float) item.getMaxDamage()
                       : item.isEmpty() ? 0 : 1;
-              bar(g, x, 24, 21, 2, remain, remain < .2 ? RED : cfg.tone(i * .04));
+              bar(
+                  g,
+                  x,
+                  24,
+                  21,
+                  2,
+                  remain,
+                  remain * 100 <= cfg.warnPercent ? RED : cfg.tone(i * .04));
             }
             g.getMatrices().popMatrix();
           });
@@ -358,33 +430,39 @@ final class Overlay {
               end(g, line, 106, y + 3, cfg.tone(row++ * .076));
             }
         });
-    POTIONS.draw(
-        g,
-        () -> {
-          title(g, 7, "Эффекты", 130, 21 + 15 * Math.min(4, p.getStatusEffects().size()));
-          int i = 0;
-          for (var e : p.getStatusEffects()) {
-            if (i >= 4) break;
-            int y = 21 + i++ * 15;
-            g.drawGuiTexture(
-                net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED,
-                net.minecraft.client.gui.hud.InGameHud.getEffectTexture(e.getEffectType()),
-                4,
-                y,
-                12,
-                12);
-            text(
-                g,
-                fit(
-                    e.getEffectType().value().getName().getString()
-                        + (e.getAmplifier() > 0 ? " " + (e.getAmplifier() + 1) : ""),
-                    73),
-                19,
-                y + 2,
-                PAPER);
-            end(g, Logic.duration(e.isInfinite() ? -1 : e.getDuration()), 125, y + 2, cfg.accent());
-          }
-        });
+    if (!cfg.cleanHud || !p.getStatusEffects().isEmpty())
+      POTIONS.draw(
+          g,
+          () -> {
+            title(g, 7, "Эффекты", 130, 21 + 15 * Math.min(4, p.getStatusEffects().size()));
+            int i = 0;
+            for (var e : p.getStatusEffects()) {
+              if (i >= 4) break;
+              int y = 21 + i++ * 15;
+              g.drawGuiTexture(
+                  net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED,
+                  net.minecraft.client.gui.hud.InGameHud.getEffectTexture(e.getEffectType()),
+                  4,
+                  y,
+                  12,
+                  12);
+              text(
+                  g,
+                  fit(
+                      e.getEffectType().value().getName().getString()
+                          + (e.getAmplifier() > 0 ? " " + (e.getAmplifier() + 1) : ""),
+                      73),
+                  19,
+                  y + 2,
+                  PAPER);
+              end(
+                  g,
+                  Logic.duration(e.isInfinite() ? -1 : e.getDuration()),
+                  125,
+                  y + 2,
+                  cfg.accent());
+            }
+          });
     KEYS.draw(
         g,
         () -> {
@@ -445,17 +523,23 @@ final class Overlay {
   }
 
   int targetHeight() {
-    return 58 + Math.min(details.size(), 4) * 11;
+    return (gearVisible() ? 62 : 39) + Math.min(details.size(), 4) * 11;
+  }
+
+  private boolean gearVisible() {
+    if (!cfg.cleanHud || target == null) return true;
+    for (var slot : GEAR) if (!target.getEquippedStack(slot).isEmpty()) return true;
+    return false;
   }
 
   private int target(DrawContext g, MinecraftClient c, int x, int y) {
-    int w = 153, lines = Math.min(details.size(), 4), h = 58 + lines * 11;
+    int w = 153, lines = Math.min(details.size(), 4), h = targetHeight();
     box(g, x, y, w, h, GLASS);
     String name = target.getName().getString();
     int a = cfg.accent();
-    box(g, x + 6, y + 6, 25, 25, 0xff2e2e38);
+    box(g, x + 5, y + 5, 28, 28, 0x44000000 | (a & 0xffffff));
     if (target instanceof AbstractClientPlayerEntity player)
-      PlayerSkinDrawer.draw(g, player.getSkin(), x + 8, y + 8, 21);
+      PlayerSkinDrawer.draw(g, player.getSkin(), x + 7, y + 7, 24);
     else
       center(
           g,
@@ -476,19 +560,30 @@ final class Overlay {
             + (extra > 0 ? "+" + (int) Math.ceil(extra) : "");
     text(g, health, x + 37, y + 18, hp < max * .3 ? RED : a);
     end(g, "Бр. " + target.getArmor(), x + w - 6, y + 18, MUTED);
-    bar(g, x + 37, y + 29, w - 43, 3, hp / max, hp < max * .3f ? RED : a);
-    if (extra > 0)
-      rect(g, x + 37, y + 32, Math.round((w - 43) * Math.min(1, extra / max)), 1, WARN);
-    int i = 0;
-    for (var slot : GEAR) {
-      int xx = x + 6 + 24 * i++;
-      box(g, xx, y + 36, 21, 18, 0xff282830);
-      ItemStack item = target.getEquippedStack(slot);
-      if (!item.isEmpty()) g.drawItem(item, xx + 2, y + 37);
-      else rect(g, xx + 8, y + 45, 5, 1, 0xff51617a);
+    int span = w - 43;
+    bar(g, x + 37, y + 29, span, 4, cfg.damageTrail ? delayedHp / max : 0, 0xffefb5c5);
+    int fill = Math.round(span * Math.clamp(hp / max, 0f, 1f));
+    for (int u = 0; u < fill; u += 3)
+      rect(
+          g,
+          x + 37 + u,
+          y + 29,
+          Math.min(3, fill - u),
+          4,
+          hp < max * .3f ? RED : cfg.tone(.23 * u / span));
+    if (extra > 0) rect(g, x + 37, y + 34, Math.round(span * Math.min(1, extra / max)), 1, WARN);
+    if (gearVisible()) {
+      int i = 0;
+      for (var slot : GEAR) {
+        int xx = x + 6 + 24 * i++;
+        box(g, xx, y + 39, 21, 19, 0x19ffffff);
+        ItemStack item = target.getEquippedStack(slot);
+        if (!item.isEmpty()) g.drawItem(item, xx + 2, y + 40);
+        else rect(g, xx + 8, y + 48, 5, 1, 0xff51617a);
+      }
     }
     for (int j = 0; j < lines; j++)
-      text(g, fit(details.get(j), w - 14), x + 7, y + 58 + j * 11, MUTED);
+      text(g, fit(details.get(j), w - 14), x + 7, y + h - (lines - j) * 11, MUTED);
     return y + h + 3;
   }
 
