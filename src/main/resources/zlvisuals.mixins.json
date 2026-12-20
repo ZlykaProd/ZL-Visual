@@ -2,6 +2,20 @@
   "required": true,
   "package": "ru.zlyka.visuals.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["BobberAccessor","ClothesMixin","CooldownMixin","FireMixin","FogMixin","HoldUseMixin","MovementMixin"],
-  "injectors": { "defaultRequire": 1 }
+  "client": [
+    "BobberAccessor",
+    "ClothesMixin",
+    "CooldownMixin",
+    "FireMixin",
+    "FogMixin",
+    "HoldUseMixin",
+    "MovementMixin",
+    "HandsMixin",
+    "SkyMixin",
+    "LightMixin",
+    "BarMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

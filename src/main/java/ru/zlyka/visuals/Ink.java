@@ -5,6 +5,12 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 
 final class Ink {
+  static void glyph(DrawContext g, int x, int y, int color, int... rows) {
+    for (int i = 0; i < rows.length; i++)
+      for (int j = 0; j < 7; j++)
+        if ((rows[i] & (64 >> j)) != 0) rect(g, x + j, y + i, 1, 1, color);
+  }
+
   static final int PAPER = 0xffedf5fb,
       MUTED = 0xffa4b1c6,
       SUB = 0xff8899b1,

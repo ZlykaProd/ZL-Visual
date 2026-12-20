@@ -1,6 +1,7 @@
 package ru.zlyka.visuals;
 
 import static ru.zlyka.visuals.Ink.*;
+import static ru.zlyka.visuals.LayoutScreen.Part.*;
 import static ru.zlyka.visuals.ZL.*;
 
 import java.util.*;
@@ -118,60 +119,182 @@ final class Overlay {
 
   void render(DrawContext g, RenderTickCounter ticks) {
     var c = MinecraftClient.getInstance();
-    if (c.world == null || c.player == null || c.options.hudHidden || c.currentScreen != null)
-      return;
-    int w = g.getScaledWindowWidth(), h = g.getScaledWindowHeight(), y = 7;
-    if (cfg.meter) {
-      String meter = c.getCurrentFps() + " FPS";
-      box(g, 7, y, 44 + width(meter), 19, GLASS);
-      logo(g, 13, y + 3, cfg.accent());
-      text(g, meter, 44, y + 6, PAPER);
-      y += 22;
+    var p = c.player;
+    if (c.world == null || p == null || c.options.hudHidden || c.currentScreen != null) return;
+    if (cfg.meter)
+      BRAND.draw(
+          g,
+          () -> {
+            var entry = c.getNetworkHandler().getPlayerListEntry(p.getUuid());
+            String ping =
+                c.isInSingleplayer() ? "SOLO" : entry == null ? "—" : entry.getLatency() + " ms";
+            box(g, 0, 0, 146, 21, GLASS);
+            logo(g, 6, 4, cfg.accent());
+            rect(g, 34, 5, 1, 11, 0xff3e5069);
+            text(g, c.getCurrentFps() + " FPS", 41, 7, PAPER);
+            end(g, ping, 139, 7, cfg.tone(.12));
+            for (int i = 0; i < 35; i++) rect(g, 3 + i * 4, 20, 4, 1, cfg.tone(i * .009));
+          });
+    if (cfg.hud && target != null && target.isAlive()) TARGET.draw(g, () -> target(g, c, 0, 0));
+    ROUTE.draw(
+        g,
+        () -> {
+          int y = 0;
+          Mark goal = nav.goal();
+          if (goal != null) y = waypoint(g, c, goal, y, goal == nav.event ? WARN : cfg.accent());
+          if (cfg.scan) {
+            var hits = survey.results();
+            if (!hits.isEmpty()) {
+              Mark m = hits.getFirst();
+              if (!m.equals(goal)) waypoint(g, c, m, y, 0xffb2b7ff);
+            } else {
+              String s = "Сканер  " + survey.status();
+              box(g, 0, y, width(s) + 14, 16, GLASS);
+              text(g, s, 7, y + 4, MUTED);
+            }
+          }
+        });
+    if (cfg.timers)
+      COOLDOWNS.draw(
+          g,
+          () -> {
+            int y = 0;
+            for (var entry : own.entrySet()) {
+              if (y >= 54) break;
+              String name =
+                  Registries.ITEM
+                      .getOptionalValue(entry.getKey())
+                      .map(i -> i.getName().getString())
+                      .orElse(entry.getKey().getPath());
+              box(g, 0, y, 140, 16, GLASS);
+              text(g, fit(name, 79), 6, y + 4, PAPER);
+              end(g, Logic.tenths(entry.getValue()) + "с", 134, y + 4, cfg.accent());
+              y += 18;
+            }
+          });
+    POSITION.draw(
+        g,
+        () -> {
+          box(g, 0, 0, 140, 34, GLASS);
+          String xyz = p.getBlockX() + "  " + p.getBlockY() + "  " + p.getBlockZ();
+          text(g, "XYZ", 7, 6, cfg.accent());
+          text(g, fit(xyz, 104), 30, 6, PAPER);
+          double speed = Math.round(Math.hypot(p.getX() - p.lastX, p.getZ() - p.lastZ) * 200) / 10.;
+          text(g, speed + " м/с", 7, 20, MUTED);
+          end(
+              g,
+              switch (p.getHorizontalFacing()) {
+                case NORTH -> "Север";
+                case SOUTH -> "Юг";
+                case EAST -> "Восток";
+                default -> "Запад";
+              },
+              133,
+              20,
+              cfg.tone(.16));
+        });
+    if (!p.isSpectator()) {
+      ARMOR.draw(
+          g,
+          () -> {
+            box(g, 0, 0, 105, 30, GLASS);
+            for (int i = 0; i < 4; i++) {
+              var item = p.getEquippedStack(GEAR[2 + i]);
+              int x = 4 + i * 24;
+              box(g, x, 3, 21, 19, 0xff253347);
+              if (!item.isEmpty()) g.drawItem(item, x + 2, 4);
+              else {
+                int[][] icons = {
+                  {62, 127, 127, 65, 65, 65, 0},
+                  {99, 119, 127, 62, 62, 62, 62},
+                  {127, 127, 119, 99, 99, 99, 99},
+                  {0, 54, 54, 54, 54, 119, 119}
+                };
+                glyph(g, x + 7, 9, SUB, icons[i]);
+              }
+              float remain =
+                  item.isDamageable()
+                      ? 1 - item.getDamage() / (float) item.getMaxDamage()
+                      : item.isEmpty() ? 0 : 1;
+              bar(g, x, 24, 21, 2, remain, remain < .2 ? RED : cfg.tone(i * .04));
+            }
+          });
+      if (cfg.food && !p.getAbilities().creativeMode) MEAL.draw(g, () -> food(g, c));
     }
-    if (cfg.hud && target != null && target.isAlive()) y = target(g, c, 7, y);
-    Mark goal = nav.goal();
-    if (goal != null) y = waypoint(g, c, goal, y, goal == nav.event ? WARN : cfg.accent());
-    if (cfg.scan) {
-      var results = survey.results();
-      if (!results.isEmpty()) {
-        Mark m = results.getFirst();
-        if (!m.equals(goal)) y = waypoint(g, c, m, y, 0xffb2b7ff);
-      } else {
-        String s = "Сканер  " + survey.status();
-        box(g, 7, y, width(s) + 14, 16, GLASS);
-        text(g, s, 14, y + 4, MUTED);
-        y += 19;
-      }
-    }
-    if (cfg.timers) {
-      for (var entry : own.entrySet()) {
-        if (y > h - 68) break;
-        String name =
-            Registries.ITEM
-                .getOptionalValue(entry.getKey())
-                .map(i -> i.getName().getString())
-                .orElse(entry.getKey().getPath());
-        String row = fit(name, 94) + "   " + Logic.tenths(entry.getValue()) + "с";
-        box(g, 7, y, width(row) + 14, 16, GLASS);
-        text(g, row, 14, y + 4, PAPER);
-        y += 18;
-      }
-    }
-    if (cfg.food && !c.player.isSpectator() && !c.player.getAbilities().creativeMode)
-      food(g, c, w, h);
-    String modes =
-        (cfg.eat ? "Еда  " : "")
-            + (cfg.fish ? "Удочка  " : "")
-            + (cfg.potion ? "Зелье  " : "")
-            + (cfg.shift ? "Шифт  " : "");
-    if (!modes.isBlank()) {
-      int sw = width(modes) + 12;
-      box(g, w - sw - 7, h - 81, sw, 16, GLASS);
-      text(g, modes, w - sw, h - 77, cfg.accent());
-    }
-    if (cfg.noFire && c.player.isOnFire()) {
-      box(g, w / 2 - 25, h / 2 + 20, 50, 16, GLASS);
-      center(g, "Горение", w / 2, h / 2 + 24, WARN);
+    MODES.draw(
+        g,
+        () -> {
+          String[] types = {"sprint", "shift", "eat", "potion", "fish", "scan", "fps"};
+          String[] names = {
+            "Спринт", "Приседание", "Авто-еда", "Зелье", "Рыбалка", "Сканер", "Авто FPS"
+          };
+          boolean[] flags = {
+            cfg.sprint, cfg.shift, cfg.eat, cfg.potion, cfg.fish, cfg.scan, cfg.original != null
+          };
+          int row = 0;
+          for (int i = 0; i < flags.length; i++)
+            if (flags[i]) {
+              int y = row * 15;
+              box(g, 0, y, 116, 14, GLASS);
+              rect(g, 3, y + 3, 2, 8, cfg.tone(row * .08));
+              text(g, names[i], 9, y + 3, PAPER);
+              var key = keys.get(types[i]);
+              end(
+                  g,
+                  key.isUnbound() ? "ON" : fit(key.getBoundKeyLocalizedText().getString(), 35),
+                  110,
+                  y + 3,
+                  cfg.tone(row * .08));
+              row++;
+            }
+        });
+    POTIONS.draw(
+        g,
+        () -> {
+          int i = 0;
+          for (var e : p.getStatusEffects()) {
+            if (i >= 4) break;
+            int y = i++ * 16;
+            box(g, 0, y, 130, 15, GLASS);
+            text(
+                g,
+                fit(
+                    e.getEffectType().value().getName().getString()
+                        + (e.getAmplifier() > 0 ? " " + (e.getAmplifier() + 1) : ""),
+                    83),
+                5,
+                y + 4,
+                PAPER);
+            end(g, Logic.duration(e.isInfinite() ? -1 : e.getDuration()), 125, y + 4, cfg.accent());
+          }
+        });
+    KEYS.draw(
+        g,
+        () -> {
+          var o = c.options;
+          var movement =
+              new net.minecraft.client.option.KeyBinding[] {
+                o.forwardKey, o.leftKey, o.backKey, o.rightKey
+              };
+          for (int i = 0; i < 4; i++) {
+            var key = movement[i];
+            int x = i == 0 ? 26 : (i - 1) * 26, y = i == 0 ? 0 : 18;
+            boolean down = key.isPressed();
+            box(g, x, y, 24, 16, down ? cfg.tone(i * .07) : GLASS);
+            center(
+                g,
+                fit(key.getBoundKeyLocalizedText().getString().toUpperCase(Locale.ROOT), 21),
+                x + 12,
+                y + 4,
+                down ? 0xff0a1723 : PAPER);
+          }
+          box(g, 0, 36, 76, 15, o.jumpKey.isPressed() ? cfg.accent() : GLASS);
+          rect(g, 27, 43, 22, 2, o.jumpKey.isPressed() ? 0xff101928 : PAPER);
+        });
+    if (cfg.noFire && p.isOnFire()) {
+      int x = g.getScaledWindowWidth() / 2, y = g.getScaledWindowHeight() / 2;
+      box(g, x - 25, y + 20, 50, 16, GLASS);
+      center(g, "Горение", x, y + 24, WARN);
     }
   }
 
@@ -228,15 +351,15 @@ final class Overlay {
     String range = distance + " м";
     int depth = p.getBlockY() - pt.y();
     String line = pt.xyz() + (depth == 0 ? "" : (depth > 0 ? "   ↓ " : "   ↑ ") + Math.abs(depth));
-    int w = Math.max(153, width(line) + 14);
-    box(g, 7, y, w, 29, GLASS);
-    text(g, dir + "  " + fit(m.label(), w - width(range) - 34), 14, y + 5, accent);
-    end(g, range, 7 + w - 7, y + 5, PAPER);
-    text(g, line, 14, y + 17, MUTED);
+    int w = 165;
+    box(g, 0, y, w, 29, GLASS);
+    text(g, dir + "  " + fit(m.label(), w - width(range) - 34), 7, y + 5, accent);
+    end(g, range, w - 7, y + 5, PAPER);
+    text(g, fit(line, w - 14), 7, y + 17, MUTED);
     return y + 32;
   }
 
-  private static void food(DrawContext g, MinecraftClient c, int w, int h) {
+  private static void food(DrawContext g, MinecraftClient c) {
     var p = c.player;
     var hunger = p.getHungerManager();
     var food = p.getMainHandStack().get(DataComponentTypes.FOOD);
@@ -249,7 +372,7 @@ final class Overlay {
     String sat =
         "Насыщ.  ≈" + Math.round(fill * 10f) / 10f + " → " + Math.round(predicted * 10f) / 10f;
     int sw = Math.max(width(meal), width(sat)) + 14;
-    int x = w - sw - 7, y = h - 116;
+    int x = 0, y = 0;
     box(g, x, y, sw, 32, GLASS);
     text(g, meal, x + 7, y + 5, PAPER);
     text(g, sat, x + 7, y + 17, WARN);
@@ -258,7 +381,10 @@ final class Overlay {
 
   static void reticle(DrawContext g, int x, int y, MinecraftClient c) {
     int len = cfg.size, gap = cfg.gap + 1;
-    int color = c != null && c.crosshairTarget instanceof EntityHitResult ? RED : cfg.accent();
+    int color =
+        c != null && c.crosshairTarget instanceof EntityHitResult
+            ? RED
+            : Config.COLORS[cfg.crossTint];
     if (cfg.cross == 0) return;
     for (int edge = 1; edge >= 0; edge--) {
       int cl = edge == 1 ? 0xcc08101a : color;
@@ -274,7 +400,7 @@ final class Overlay {
         rect(g, x - r - edge, y - r - edge, 1 + 2 * (r + edge), 1 + 2 * (r + edge), cl);
       }
     }
-    if (c != null && cfg.timers && c.player.getAttackCooldownProgress(0) < 1)
+    if (c != null && cfg.charge && c.player.getAttackCooldownProgress(0) < 1)
       bar(g, x - 9, y + len + gap + 4, 18, 2, c.player.getAttackCooldownProgress(0), color);
   }
 }

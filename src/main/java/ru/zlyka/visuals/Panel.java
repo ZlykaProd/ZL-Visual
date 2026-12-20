@@ -17,9 +17,20 @@ import net.minecraft.text.Text;
 
 final class Panel extends Screen {
   private static final String[] TABS = {
-    "Интерфейс", "Прицел", "Действия", "Облик", "Сканер", "Метки", "Система", "Фильтры"
+    "Интерфейс",
+    "Прицел",
+    "Действия",
+    "Облик",
+    "Сканер",
+    "Метки",
+    "Система",
+    "Сияние",
+    "Руки",
+    "Мир",
+    "HUD",
+    "Фильтры"
   };
-  private static final String[] SHAPES = {"Обычный", "Крест", "Точка", "Крест •", "Т-форма"};
+  static final String[] SHAPES = {"Обычный", "Крест", "Точка", "Крест •", "Т-форма"};
   private static final int PANEL = 0xff121925,
       SIDE = 0xff0e1520,
       TILE = 0xff1a2535,
@@ -83,10 +94,14 @@ final class Panel extends Screen {
     side = Math.min(113, Math.max(85, w / 4));
     rw = w - side - 20;
     top = t + 34;
-    navH = (h - 74) / 7;
+    navH = (h - 74) / 11;
     rows.clear();
     switch (tab) {
       case 0 -> {
+        link(
+            "Редактор HUD",
+            "Перетащите блоки и меняйте масштаб колесом",
+            () -> client.setScreen(new LayoutScreen(this)));
         toggle(
             "Панель цели",
             cfg.hud,
@@ -122,9 +137,12 @@ final class Panel extends Screen {
             () -> cfg.meter = !cfg.meter);
         row(
             "Цвет интерфейса",
-            Config.TINTS[cfg.tint],
-            "Цвет прицела и элементов меню",
-            d -> cfg.tint = cycle(cfg.tint, d, 0, Config.COLORS.length - 1));
+            cfg.wave ? "Перелив" : Config.TINTS[cfg.tint],
+            "Статичный цвет меню и HUD",
+            d -> {
+              cfg.wave = false;
+              cfg.tint = cycle(cfg.tint, d, 0, Config.COLORS.length - 1);
+            });
       }
       case 1 -> {
         row(
@@ -144,22 +162,20 @@ final class Panel extends Screen {
             d -> cfg.gap = cycle(cfg.gap, d, 0, 6));
         row(
             "Цвет",
-            Config.TINTS[cfg.tint],
+            Config.TINTS[cfg.crossTint],
             "При наведении на цель прицел станет красным",
-            d -> cfg.tint = cycle(cfg.tint, d, 0, Config.COLORS.length - 1));
+            d -> cfg.crossTint = cycle(cfg.crossTint, d, 0, Config.COLORS.length - 1));
         toggle(
             "Заряд атаки",
-            cfg.timers,
-            "Показывать полосу заряда и таймеры",
-            () -> cfg.timers = !cfg.timers);
+            cfg.charge,
+            "Показывать заряд под прицелом",
+            () -> cfg.charge = !cfg.charge);
         link(
             "Сбросить прицел",
-            "Восстановить начальные параметры",
+            "Только форма, размер, зазор, цвет и заряд",
             () -> {
-              cfg.cross = 1;
-              cfg.size = 4;
-              cfg.gap = 2;
-              cfg.tint = 0;
+              cfg.resetCross();
+              flash("Прицел сброшен");
             });
       }
       case 2 -> {
@@ -191,8 +207,15 @@ final class Panel extends Screen {
         toggle(
             "Авто-шифт",
             cfg.shift,
-            "При падении на цель. Удар наносите сами",
+            "Приседание · "
+                + client.options.sneakKey.getBoundKeyLocalizedText().getString()
+                + " · при падении на цель",
             () -> cfg.shift = !cfg.shift);
+        toggle(
+            "Автоспринт",
+            cfg.sprint,
+            "При движении вперёд. Приседание в приоритете",
+            () -> cfg.sprint = !cfg.sprint);
         toggle(
             "Переподключение",
             cfg.reconnect,
@@ -251,7 +274,7 @@ final class Panel extends Screen {
               cfg.radius = cycle(cfg.radius, d, 1, 8);
               survey.clear();
             });
-        link("Фильтры", "Выбрать структуры для поиска", () -> tab(7));
+        link("Фильтры", "Выбрать структуры для поиска", () -> tab(11));
         row(
             "Проверить заново",
             survey.status(),
@@ -307,7 +330,7 @@ final class Panel extends Screen {
             () -> client.setScreen(new KeybindsScreen(this, client.options)));
         link(
             "Остановить помощников",
-            "Выключает еду, рыбалку, зелья, шифт и поиск",
+            "Выключает еду, рыбалку, зелья, шифт автоспринт и поиск",
             () -> {
               stop(client);
               flash("Помощники остановлены");
@@ -315,6 +338,164 @@ final class Panel extends Screen {
         link("Сохранить и выйти", "Настройки сохраняются при каждом изменении", this::close);
       }
       case 7 -> {
+        toggle(
+            "След в F5",
+            cfg.trail,
+            "Три затухающие ленты за персонажем",
+            () -> cfg.trail = !cfg.trail);
+        toggle(
+            "Круг прыжка", cfg.rings, "Двойная волна в точке отрыва", () -> cfg.rings = !cfg.rings);
+        toggle("Нимб в F5", cfg.halo, "Светящийся обод над головой", () -> cfg.halo = !cfg.halo);
+        row(
+            "Цвет свечения",
+            new String[] {"Спектр", "Лазурь", "Аметист", "Огонь", "Как HUD"}[cfg.palette],
+            "Общая палитра трёх эффектов",
+            d -> cfg.palette = cycle(cfg.palette, d, 0, 4));
+        row(
+            "Яркость",
+            cfg.glow * 10 + "%",
+            "Интенсивность свечения",
+            d -> cfg.glow = cycle(cfg.glow, d, 1, 10));
+        row(
+            "Длина следа",
+            cfg.length + " т.",
+            "Длительность следа в тиках",
+            d -> cfg.length = cycle(cfg.length, d * 2, 6, 40));
+        row(
+            "Радиус круга",
+            cfg.ringSize / 10.0 + " м",
+            "Размер волны под ногами",
+            d -> cfg.ringSize = cycle(cfg.ringSize, d, 6, 30));
+      }
+      case 8 -> {
+        row(
+            "Удар",
+            Visuals.SWINGS[cfg.swing],
+            "Анимация предмета от первого лица",
+            d -> cfg.swing = cycle(cfg.swing, d, 0, 4));
+        row(
+            "Амплитуда",
+            cfg.power * 10 + "%",
+            "Меняет движение, урон остаётся прежним",
+            d -> cfg.power = cycle(cfg.power, d, 1, 10));
+        row(
+            "Правая · X",
+            "" + cfg.rightX,
+            "Влево / вправо",
+            d -> cfg.rightX = cycle(cfg.rightX, d, -10, 10));
+        row(
+            "Правая · Y",
+            "" + cfg.rightY,
+            "Вниз / вверх",
+            d -> cfg.rightY = cycle(cfg.rightY, d, -10, 10));
+        row(
+            "Правая · Z",
+            "" + cfg.rightZ,
+            "Дальше / ближе",
+            d -> cfg.rightZ = cycle(cfg.rightZ, d, -10, 10));
+        row(
+            "Левая · X",
+            "" + cfg.leftX,
+            "Влево / вправо",
+            d -> cfg.leftX = cycle(cfg.leftX, d, -10, 10));
+        row(
+            "Левая · Y",
+            "" + cfg.leftY,
+            "Вниз / вверх",
+            d -> cfg.leftY = cycle(cfg.leftY, d, -10, 10));
+        row(
+            "Левая · Z",
+            "" + cfg.leftZ,
+            "Дальше / ближе",
+            d -> cfg.leftZ = cycle(cfg.leftZ, d, -10, 10));
+        link(
+            "Вернуть положение",
+            "Сбросить только смещения рук",
+            () -> cfg.rightX = cfg.rightY = cfg.rightZ = cfg.leftX = cfg.leftY = cfg.leftZ = 0);
+      }
+      case 9 -> {
+        row(
+            "Небо",
+            Visuals.SKIES[cfg.sky],
+            "Палитра неба обычного мира",
+            d -> cfg.sky = cycle(cfg.sky, d, 0, 4));
+        row(
+            "Свет мира",
+            Visuals.LIGHTS[cfg.light],
+            "Оттенок дневного освещения",
+            d -> cfg.light = cycle(cfg.light, d, 0, 4));
+        row(
+            "Насыщенность",
+            cfg.strength * 10 + "%",
+            "Смешивание с цветами биома",
+            d -> cfg.strength = cycle(cfg.strength, d, 1, 10));
+        row(
+            "Звёзды",
+            cfg.stars == 0 ? "Авто" : cfg.stars * 10 + "%",
+            "Яркость звёзд на небе",
+            d -> cfg.stars = cycle(cfg.stars, d, 0, 10));
+        toggle(
+            "Атмосфера",
+            cfg.ambient,
+            "Лепестки и светлячки на открытом воздухе",
+            () -> cfg.ambient = !cfg.ambient);
+        row(
+            "Частицы",
+            "" + cfg.density,
+            "Плотность атмосферных частиц",
+            d -> cfg.density = cycle(cfg.density, d, 1, 5));
+        toggle(
+            "Звуки атмосферы",
+            cfg.sounds,
+            "Тихие звуки при включённой атмосфере",
+            () -> cfg.sounds = !cfg.sounds);
+        link(
+            "Сбросить освещение",
+            "Вернуть естественные цвета мира",
+            () -> {
+              cfg.sky = cfg.light = cfg.stars = 0;
+              cfg.strength = 6;
+            });
+      }
+      case 10 -> {
+        link(
+            "Редактор HUD",
+            "Положение, размер, видимость каждого блока",
+            () -> client.setScreen(new LayoutScreen(this)));
+        toggle(
+            "Новый хотбар",
+            cfg.styled,
+            "Тёмные ячейки и цветное выделение",
+            () -> cfg.styled = !cfg.styled);
+        toggle(
+            "Шкалы состояния",
+            cfg.gauges,
+            "Здоровье и голод в цифрах",
+            () -> cfg.gauges = !cfg.gauges);
+        toggle(
+            "Переливание",
+            cfg.wave,
+            "Анимированные акценты интерфейса",
+            () -> cfg.wave = !cfg.wave);
+        row(
+            "Скорость цвета",
+            "" + cfg.waveSpeed,
+            "Скорость смены оттенков",
+            d -> cfg.waveSpeed = cycle(cfg.waveSpeed, d, 1, 10));
+        row(
+            "Статичный цвет",
+            Config.TINTS[cfg.tint],
+            "Отключает переливание при выборе",
+            d -> {
+              cfg.wave = false;
+              cfg.tint = cycle(cfg.tint, d, 0, 4);
+            });
+        link(
+            "Бинды функций",
+            "Раздел ZL Visuals в настройках клавиш",
+            () -> client.setScreen(new KeybindsScreen(this, client.options)));
+      }
+      case 11 -> {
         toggle(
             "Данжи и спавнеры",
             cfg.dungeons,
@@ -396,7 +577,7 @@ final class Panel extends Screen {
   }
 
   private int tabAt(double x, double y) {
-    if (!hit(x, y, l + 5, t + 40, side - 10, 7 * navH)) return -1;
+    if (!hit(x, y, l + 5, t + 40, side - 10, 11 * navH)) return -1;
     return (int) (y - t - 40) / navH;
   }
 
@@ -459,11 +640,13 @@ final class Panel extends Screen {
     update();
     switch (key.key()) {
       case GLFW_KEY_ESCAPE -> {
-        if (tab == 7) tab(4);
+        if (tab == 11) tab(4);
         else close();
       }
       case GLFW_KEY_TAB ->
-          tab(Math.floorMod(tab + ((key.modifiers() & GLFW_MOD_SHIFT) != 0 ? -1 : 1), 7));
+          tab(
+              Math.floorMod(
+                  (tab == 11 ? 4 : tab) + ((key.modifiers() & GLFW_MOD_SHIFT) != 0 ? -1 : 1), 11));
       case GLFW_KEY_UP -> focus = focus <= 0 ? rows.size() - 1 : focus - 1;
       case GLFW_KEY_DOWN -> focus = (focus + 1) % rows.size();
       case GLFW_KEY_LEFT -> activate(focus, -1);
@@ -478,7 +661,7 @@ final class Panel extends Screen {
   @Override
   public void render(DrawContext g, int mx, int my, float dt) {
     update();
-    int a = cfg.accent(), x = l + side + 10, r = l + w, sel = tab == 7 ? 4 : tab;
+    int a = cfg.accent(), x = l + side + 10, r = l + w, sel = tab == 11 ? 4 : tab;
     int hover = rowAt(mx, my);
     if (hover < 0) hover = focus;
     box(g, l - 2, t + 3, w + 4, h + 1, 0x52000000);
@@ -487,18 +670,18 @@ final class Panel extends Screen {
     rect(g, l + side - 1, t + 3, 1, h - 6, 0xff253244);
     logo(g, l + 11, t + 13, a);
     text(g, "VISUALS", l + 39, t + 16, PAPER);
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < 11; i++) {
       int y = t + 40 + navH * i;
       boolean selected = sel == i;
       if (selected || tabAt(mx, my) == i)
-        box(g, l + 6, y, side - 12, navH - 3, selected ? (a & 0xffffff) | 0x23000000 : TILE);
-      if (selected) rect(g, l + 6, y + 5, 2, navH - 13, a);
+        box(g, l + 6, y, side - 12, navH - 2, selected ? (a & 0xffffff) | 0x23000000 : TILE);
+      if (selected) rect(g, l + 6, y + 5, 2, Math.max(3, navH - 10), a);
       int k = y + (navH - 10) / 2;
       icon(g, i, l + 14, k, selected ? a : SUB);
       text(g, TABS[i], l + 30, k, selected ? a : MUTED);
     }
     rect(g, l + 10, t + h - 31, side - 20, 1, 0xff273449);
-    text(g, "v1.0", l + 12, t + h - 19, SUB);
+    text(g, "v1.1", l + 12, t + h - 19, SUB);
     end(g, "1.21.11", l + side - 10, t + h - 19, MUTED);
     text(g, TABS[tab], x + 2, t + 13, PAPER);
     String tag =
@@ -552,12 +735,12 @@ final class Panel extends Screen {
     }
     String hint =
         switch (tab) {
-          case 2, 4, 7 -> "На FunTime эта сборка запрещена";
+          case 2, 4, 11 -> "На FunTime эта сборка запрещена";
           case 5 -> "ЛКМ выбрать    •    ПКМ удалить";
           case 6 -> "FPS зависит от мира и компьютера";
           default -> "ЛКМ вперёд    •    ПКМ назад    •    Tab";
         };
-    int color = tab == 2 || tab == 4 || tab == 7 ? WARN : SUB;
+    int color = tab == 2 || tab == 4 || tab == 11 ? WARN : SUB;
     if (hover >= 0 && hover < rows.size()) {
       hint = rows.get(hover).hint;
       color = MUTED;
@@ -572,6 +755,14 @@ final class Panel extends Screen {
 
   private static void icon(DrawContext g, int which, int x, int y, int c) {
     switch (which) {
+      case 7 -> center(g, "✦", x + 5, y, c);
+      case 8 -> center(g, "⚔", x + 5, y, c);
+      case 9 -> center(g, "☀", x + 5, y, c);
+      case 10 -> {
+        g.drawStrokedRectangle(x, y, 10, 9, c);
+        rect(g, x + 2, y + 2, 2, 5, c);
+        rect(g, x + 5, y + 2, 3, 2, c);
+      }
       case 0 -> {
         g.drawStrokedRectangle(x, y, 10, 7, c);
         rect(g, x + 3, y + 8, 4, 1, c);

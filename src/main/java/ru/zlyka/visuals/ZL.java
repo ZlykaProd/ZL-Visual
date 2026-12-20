@@ -51,13 +51,43 @@ public final class ZL implements ClientModInitializer {
   @Override
   public void onInitializeClient() {
     cfg = Config.read();
+    cfg.validate();
+    Aura.register();
     category = KeyBinding.Category.create(id("main"));
     bind("menu", GLFW.GLFW_KEY_RIGHT_SHIFT);
     bind("pin", GLFW.GLFW_KEY_B);
     bind("scan", GLFW.GLFW_KEY_O);
     bind("stop", GLFW.GLFW_KEY_END);
-    for (String name : new String[] {"hud", "fish", "eat", "potion", "shift"})
-      bind(name, GLFW.GLFW_KEY_UNKNOWN);
+    for (String name :
+        new String[] {
+          "hud",
+          "fish",
+          "eat",
+          "potion",
+          "shift",
+          "sprint",
+          "trail",
+          "halo",
+          "rings",
+          "ambient",
+          "noFog",
+          "noFire",
+          "wave",
+          "styled",
+          "markers",
+          "food",
+          "events",
+          "timers",
+          "meter",
+          "skin",
+          "reconnect",
+          "editor",
+          "swing",
+          "sky",
+          "fps",
+          "cross",
+          "light"
+        }) bind(name, GLFW.GLFW_KEY_UNKNOWN);
     ResourceManagerHelper.registerBuiltinResourcePack(
         id("forge"),
         FabricLoader.getInstance().getModContainer(MOD).orElseThrow(),
@@ -89,14 +119,15 @@ public final class ZL implements ClientModInitializer {
                 Overlay.reticle(g, g.getScaledWindowWidth() / 2, g.getScaledWindowHeight() / 2, c);
             });
     reconnect.register();
-    LOG.info("ZL Visuals 1.0.0 • Fabric 1.21.11");
+    LOG.info("ZL Visuals 1.1.0 • Fabric 1.21.11");
   }
 
   private static void bind(String name, int code) {
     keys.put(
         name,
         KeyBindingHelper.registerKeyBinding(
-            new KeyBinding("key.zlvisuals." + name, code, category)));
+            new KeyBinding(
+                "key.zlvisuals." + name.toLowerCase(java.util.Locale.ROOT), code, category)));
   }
 
   static void note(String message) {
@@ -107,7 +138,7 @@ public final class ZL implements ClientModInitializer {
   }
 
   static void stop(MinecraftClient c) {
-    cfg.eat = cfg.fish = cfg.potion = cfg.shift = cfg.scan = false;
+    cfg.sprint = cfg.eat = cfg.fish = cfg.potion = cfg.shift = cfg.scan = false;
     actions.reset(c);
     survey.clear();
   }
@@ -133,9 +164,14 @@ public final class ZL implements ClientModInitializer {
   private static void tick(MinecraftClient c) {
     reconnect.tick(c);
     if (c.world != world) {
-      if (world != null) stop(c);
+      if (world != null) {
+        boolean run = cfg.sprint;
+        stop(c);
+        cfg.sprint = run;
+      }
       world = c.world;
       place = world != null ? worldKey(c) : "";
+      Aura.reset();
       hud.reset();
       nav.reset();
       if (world != null) perf.start(c);
@@ -160,8 +196,114 @@ public final class ZL implements ClientModInitializer {
             case "eat" -> note("Еда " + on(cfg.eat = !cfg.eat));
             case "potion" -> note("Зелье " + on(cfg.potion = !cfg.potion));
             case "shift" -> note("Шифт " + on(cfg.shift = !cfg.shift));
+            case "editor" -> c.setScreen(new LayoutScreen(null));
+            case "fps" -> {
+              perf.toggle(c);
+              note("FPS · " + perf.status());
+            }
+            case "sky" -> {
+              cfg.sky = (cfg.sky + 1) % 5;
+              cfg.save();
+              note("Небо · " + Visuals.SKIES[cfg.sky]);
+            }
+            case "light" -> {
+              cfg.light = (cfg.light + 1) % 5;
+              cfg.save();
+              note("Мир · " + Visuals.LIGHTS[cfg.light]);
+            }
+            case "swing" -> {
+              cfg.swing = (cfg.swing + 1) % 5;
+              cfg.save();
+              note(Visuals.SWINGS[cfg.swing]);
+            }
+            case "cross" -> {
+              cfg.cross = (cfg.cross + 1) % 5;
+              cfg.save();
+              note("Прицел · " + Panel.SHAPES[cfg.cross]);
+            }
+            case "sprint" -> {
+              cfg.sprint = !cfg.sprint;
+              cfg.save();
+              note("Автоспринт " + on(cfg.sprint));
+            }
+            case "trail" -> {
+              cfg.trail = !cfg.trail;
+              cfg.save();
+              note("Световой след " + on(cfg.trail));
+            }
+            case "halo" -> {
+              cfg.halo = !cfg.halo;
+              cfg.save();
+              note("Нимб " + on(cfg.halo));
+            }
+            case "rings" -> {
+              cfg.rings = !cfg.rings;
+              cfg.save();
+              note("Круг прыжка " + on(cfg.rings));
+            }
+            case "ambient" -> {
+              cfg.ambient = !cfg.ambient;
+              cfg.save();
+              note("Атмосфера " + on(cfg.ambient));
+            }
+            case "noFog" -> {
+              cfg.noFog = !cfg.noFog;
+              cfg.save();
+              note("Убрать туман " + on(cfg.noFog));
+            }
+            case "noFire" -> {
+              cfg.noFire = !cfg.noFire;
+              cfg.save();
+              note("Скрыть огонь " + on(cfg.noFire));
+            }
+            case "wave" -> {
+              cfg.wave = !cfg.wave;
+              cfg.save();
+              note("Переливание HUD " + on(cfg.wave));
+            }
+            case "styled" -> {
+              cfg.styled = !cfg.styled;
+              cfg.save();
+              note("Стиль хотбара " + on(cfg.styled));
+            }
+            case "markers" -> {
+              cfg.markers = !cfg.markers;
+              cfg.save();
+              note("Навигация " + on(cfg.markers));
+            }
+            case "food" -> {
+              cfg.food = !cfg.food;
+              cfg.save();
+              note("Подсказки еды " + on(cfg.food));
+            }
+            case "events" -> {
+              cfg.events = !cfg.events;
+              cfg.save();
+              note("Ивенты " + on(cfg.events));
+            }
+            case "timers" -> {
+              cfg.timers = !cfg.timers;
+              cfg.save();
+              note("Таймеры " + on(cfg.timers));
+            }
+            case "meter" -> {
+              cfg.meter = !cfg.meter;
+              cfg.save();
+              note("Счётчик FPS " + on(cfg.meter));
+            }
+            case "skin" -> {
+              cfg.skin = !cfg.skin;
+              cfg.save();
+              note("Слои скина " + on(cfg.skin));
+            }
+            case "reconnect" -> {
+              cfg.reconnect = !cfg.reconnect;
+              cfg.save();
+              note("Переподключение " + on(cfg.reconnect));
+            }
             case "stop" -> {
               stop(c);
+              cfg.save();
               note("Помощники и сканер выключены");
             }
           }
@@ -169,11 +311,13 @@ public final class ZL implements ClientModInitializer {
     }
     actions.tick(c);
     if (c.isPaused()) return;
+    Aura.tick(c);
     survey.tick(c);
     nav.tick();
     hud.tick(c);
     perf.tick(c);
-    if (cfg.ambient && c.currentScreen == null && ++ambientTick % 5 == 0) ambient(c);
+    if (cfg.ambient && c.currentScreen == null && ++ambientTick % (7 - cfg.density) == 0)
+      ambient(c);
   }
 
   private static String on(boolean value) {
@@ -190,7 +334,7 @@ public final class ZL implements ClientModInitializer {
         z = p.getZ() + random.nextDouble() * 14 - 7;
     world.addParticleClient(
         night ? ParticleTypes.FIREFLY : ParticleTypes.CHERRY_LEAVES, x, y, z, 0, .01, 0);
-    if (ambientTick % 420 == 0)
+    if (cfg.sounds && ambientTick % 420 == 0)
       p.playSound(
           night ? SoundEvents.BLOCK_FIREFLY_BUSH_IDLE : SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME,
           night ? .28f : .16f,
@@ -219,6 +363,18 @@ public final class ZL implements ClientModInitializer {
     if (cfg == null || (!cfg.potion && !cfg.eat)) return false;
     var c = MinecraftClient.getInstance();
     return c.options != null && c.options.useKey == key && actions.using(c);
+  }
+
+  public static boolean sprintNow() {
+    if (cfg == null || !cfg.sprint) return false;
+    var c = MinecraftClient.getInstance();
+    return c.player != null
+        && c.player.isAlive()
+        && c.currentScreen == null
+        && c.isWindowFocused()
+        && !c.player.hasVehicle()
+        && !c.player.isUsingItem()
+        && !c.player.isSpectator();
   }
 
   public static boolean shiftNow() {
