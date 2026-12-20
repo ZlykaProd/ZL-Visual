@@ -78,9 +78,9 @@ final class ChatLayout {
         h = screen.height,
         dx = (int) Math.round(click.x() - startX),
         dy = (int) Math.round(click.y() - startY);
-    int best = cfg.magnetic + 1, sx = 0, sy = 0;
+    int best = Integer.MAX_VALUE, sx = 0, sy = 0;
     attached = null;
-    if (cfg.snap && !separate && (Math.abs(dx) + Math.abs(dy) > 2))
+    if (cfg.snap && !separate && (dx != 0 || dy != 0))
       for (var entry : origin.entrySet()) {
         Part p = entry.getKey();
         int x = entry.getValue()[0] + dx,
@@ -92,16 +92,23 @@ final class ChatLayout {
           int X = q.px(w, h), Y = q.py(w, h), R = X + q.wide(w, h), B = Y + q.high(w, h);
           int ax = near(X - x, R - r), ay = near(Y - y, B - b);
           int ex = near(X - r - 2, R - x + 2), ey = near(Y - b - 2, B - y + 2);
-          if (Math.min(b, B) - Math.max(y, Y) > 4 && Math.abs(ex) < best) {
+          // Prefer the aligned neighbour when two edges have the same distance.
+          int horizontal = Math.abs(ex) * 1024 + Math.min(1023, Math.abs(ay));
+          int vertical = Math.abs(ey) * 1024 + Math.min(1023, Math.abs(ax));
+          if (Math.min(b, B) - Math.max(y, Y) > 4
+              && Math.abs(ex) <= cfg.magnetic
+              && horizontal < best) {
             sx = ex;
             sy = Math.abs(ay) <= cfg.magnetic ? ay : 0;
-            best = Math.abs(ex);
+            best = horizontal;
             attached = q;
           }
-          if (Math.min(r, R) - Math.max(x, X) > 4 && Math.abs(ey) < best) {
+          if (Math.min(r, R) - Math.max(x, X) > 4
+              && Math.abs(ey) <= cfg.magnetic
+              && vertical < best) {
             sy = ey;
             sx = Math.abs(ax) <= cfg.magnetic ? ax : 0;
-            best = Math.abs(ey);
+            best = vertical;
             attached = q;
           }
         }

@@ -65,6 +65,8 @@ final class LayoutScreen extends Screen {
 
     int py(int w, int h) {
       int my = h - high(w, h);
+      if (tile().y < 0 && (this == BAG || this == ARMOR) && w / 2 - 110 < BAG.wide(w, h) + 7)
+        return Math.max(0, my - 54 - (this == ARMOR ? BAG.high(w, h) + 4 : 0));
       if (this == TARGET && tile().y < 0) return Math.max(0, my - 59);
       return tile().y >= 0
           ? (int) Math.round(my * tile().y)
