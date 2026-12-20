@@ -37,7 +37,21 @@ final class Overlay {
   private final ObservedEffects effects = new ObservedEffects();
   private final List<String> details = new ArrayList<>(4);
 
+  private final float[] speeds = new float[100];
+  private int index, notifyTicks;
+  private String message = "";
+  private static final java.time.format.DateTimeFormatter TIME =
+      java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss");
+
+  void notice(String value) {
+    message = value;
+    notifyTicks = 42;
+  }
+
   void reset() {
+    java.util.Arrays.fill(speeds, 0);
+    index = notifyTicks = 0;
+
     target = null;
     own.clear();
     pearls.clear();
@@ -66,6 +80,10 @@ final class Overlay {
   }
 
   void tick(MinecraftClient c) {
+    var me = c.player;
+    speeds[index] = (float) (20 * Math.hypot(me.getX() - me.lastX, me.getZ() - me.lastZ));
+    index = (index + 1) % speeds.length;
+    if (notifyTicks > 0) notifyTicks--;
     advance(own);
     advance(pearls);
     effects.tick();
@@ -121,6 +139,50 @@ final class Overlay {
     var c = MinecraftClient.getInstance();
     var p = c.player;
     if (c.world == null || p == null || c.options.hudHidden || c.currentScreen != null) return;
+    GRAPH.draw(
+        g,
+        () -> {
+          box(g, 0, 0, 110, 33, GLASS);
+          text(g, "Скорость", 6, 4, PAPER);
+          end(
+              g,
+              (Math.round(speeds[(index + 99) % 100] * 10) / 10f) + " м/с",
+              104,
+              4,
+              cfg.accent());
+          float peak = 8;
+          for (float v : speeds) peak = Math.max(v, peak);
+          int prev = 0;
+          for (int j = 0; j < 100; j++) {
+            int ht = Math.round(12 * speeds[(index + j) % 100] / peak);
+            int color = cfg.tone(j * .0016);
+            rect(g, 5 + j, 29 - ht, 1, ht, (color & 0xffffff) | 0x38000000);
+            rect(
+                g,
+                5 + j,
+                28 - Math.max(j == 0 ? ht : prev, ht),
+                1,
+                1 + (j == 0 ? 0 : Math.abs(ht - prev)),
+                color);
+            prev = ht;
+          }
+        });
+    CLOCK.draw(
+        g,
+        () -> {
+          box(g, 0, 0, 76, 20, GLASS);
+          Face.icon(g, 15, 4, 3, 14, cfg.accent());
+          center(g, TIME.format(java.time.LocalTime.now()), 46, 6, PAPER);
+        });
+    if (notifyTicks > 0) {
+      String s = fit(message, g.getScaledWindowWidth() / 2);
+      int w = width(s) + 31,
+          x = (g.getScaledWindowWidth() - w) / 2,
+          y = g.getScaledWindowHeight() - 99;
+      box(g, x, y, w, 19, GLASS);
+      Face.icon(g, 7, x + 4, y + 2, 15, cfg.accent());
+      text(g, s, x + 22, y + 6, PAPER);
+    }
     if (cfg.meter)
       BRAND.draw(
           g,
@@ -128,12 +190,14 @@ final class Overlay {
             var entry = c.getNetworkHandler().getPlayerListEntry(p.getUuid());
             String ping =
                 c.isInSingleplayer() ? "SOLO" : entry == null ? "—" : entry.getLatency() + " ms";
-            box(g, 0, 0, 146, 21, GLASS);
-            logo(g, 6, 4, cfg.accent());
-            rect(g, 34, 5, 1, 11, 0xff3e5069);
-            text(g, c.getCurrentFps() + " FPS", 41, 7, PAPER);
-            end(g, ping, 139, 7, cfg.tone(.12));
-            for (int i = 0; i < 35; i++) rect(g, 3 + i * 4, 20, 4, 1, cfg.tone(i * .009));
+            int a = cfg.accent();
+            box(g, 0, 0, 71, 21, GLASS);
+            Face.icon(g, 7, 3, 3, 15, a);
+            Face.print(g, "ZL Visuals", 20, 5, 9.5f, true, PAPER);
+            box(g, 74, 0, 44, 21, GLASS);
+            center(g, fit(c.getCurrentFps() + " FPS", 41), 96, 7, PAPER);
+            box(g, 121, 0, 39, 21, GLASS);
+            center(g, fit(ping, 35), 140, 7, cfg.tone(.12));
           });
     if (cfg.hud && target != null && target.isAlive()) TARGET.draw(g, () -> target(g, c, 0, 0));
     ROUTE.draw(
@@ -201,7 +265,7 @@ final class Overlay {
             for (int i = 0; i < 4; i++) {
               var item = p.getEquippedStack(GEAR[2 + i]);
               int x = 4 + i * 24;
-              box(g, x, 3, 21, 19, 0xff253347);
+              box(g, x, 3, 21, 19, 0xff26262e);
               if (!item.isEmpty()) g.drawItem(item, x + 2, 4);
               else {
                 int[][] icons = {
@@ -303,7 +367,7 @@ final class Overlay {
     box(g, x, y, w, h, GLASS);
     String name = target.getName().getString();
     int a = cfg.accent();
-    box(g, x + 6, y + 6, 25, 25, 0xff2a384c);
+    box(g, x + 6, y + 6, 25, 25, 0xff2e2e38);
     if (target instanceof AbstractClientPlayerEntity player)
       PlayerSkinDrawer.draw(g, player.getSkin(), x + 8, y + 8, 21);
     else
@@ -332,7 +396,7 @@ final class Overlay {
     int i = 0;
     for (var slot : GEAR) {
       int xx = x + 6 + 24 * i++;
-      box(g, xx, y + 36, 21, 18, 0xff253145);
+      box(g, xx, y + 36, 21, 18, 0xff282830);
       ItemStack item = target.getEquippedStack(slot);
       if (!item.isEmpty()) g.drawItem(item, xx + 2, y + 37);
       else rect(g, xx + 8, y + 45, 5, 1, 0xff51617a);

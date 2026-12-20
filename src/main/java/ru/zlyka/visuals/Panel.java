@@ -31,15 +31,23 @@ final class Panel extends Screen {
     "Фильтры"
   };
   static final String[] SHAPES = {"Обычный", "Крест", "Точка", "Крест •", "Т-форма"};
-  private static final int PANEL = 0xff121925,
-      SIDE = 0xff0e1520,
-      TILE = 0xff1a2535,
-      OVER = 0xff26364a;
+  private static final int ACCENT = 0xffff832e, DARK = 0xff121215, SHADE = 0xff19191e;
+  private static final int W = 964,
+      H = 604,
+      SIDE = 204,
+      TOP = 90,
+      STEP = 113,
+      COL = 359,
+      LEFT = 232;
+  private float zoom, l, t;
+  private int tab, focus = -1, page, offset;
+  private boolean typing;
+  private String query = "";
 
   private record Row(String name, String value, String hint, Boolean toggle, IntConsumer action) {}
 
   private final List<Row> rows = new ArrayList<>();
-  private int tab, focus = -1, page, l, t, w, h, side, rw, rh, top, navH;
+
   private String notification = "";
   private long until;
 
@@ -58,6 +66,9 @@ final class Panel extends Screen {
   }
 
   private void tab(int next) {
+    query = "";
+    typing = false;
+    offset = 0;
     tab = next;
     page = 0;
     focus = -1;
@@ -87,15 +98,30 @@ final class Panel extends Screen {
   }
 
   private void update() {
-    w = Math.min(442, width - 12);
-    h = Math.min(286, height - 12);
-    l = (width - w) / 2;
-    t = (height - h) / 2;
-    side = Math.min(113, Math.max(85, w / 4));
-    rw = w - side - 20;
-    top = t + 34;
-    navH = (h - 74) / 11;
+
+    zoom = Math.min(Math.min(width * .92f / W, height * .91f / H), .72f);
+    l = (width - W * zoom) / 2;
+    t = (height - H * zoom) / 2;
     rows.clear();
+    if (query.isBlank()) populate(tab);
+    else {
+      int oldPage = page;
+      for (int i = 0; i < TABS.length; i++) populate(i);
+      page = oldPage;
+      var seen = new java.util.HashSet<String>();
+      String q = query.strip().toLowerCase(java.util.Locale.ROOT);
+      rows.removeIf(
+          r -> !r.name.toLowerCase(java.util.Locale.ROOT).contains(q) || !seen.add(r.name));
+    }
+    if (focus >= rows.size()) focus = -1;
+    offset = Math.clamp(offset, 0, maxScroll());
+  }
+
+  private int maxScroll() {
+    return Math.max(0, (rows.size() + 1) / 2 - 4);
+  }
+
+  private void populate(int tab) {
     switch (tab) {
       case 0 -> {
         link(
@@ -138,7 +164,7 @@ final class Panel extends Screen {
         row(
             "Цвет интерфейса",
             cfg.wave ? "Перелив" : Config.TINTS[cfg.tint],
-            "Статичный цвет меню и HUD",
+            "Цвет виджетов и подсветки в игре",
             d -> {
               cfg.wave = false;
               cfg.tint = cycle(cfg.tint, d, 0, Config.COLORS.length - 1);
@@ -330,7 +356,7 @@ final class Panel extends Screen {
             () -> client.setScreen(new KeybindsScreen(this, client.options)));
         link(
             "Остановить помощников",
-            "Выключает еду, рыбалку, зелья, шифт автоспринт и поиск",
+            "Выключает еду, рыбалку, зелья, шифт, автоспринт и поиск",
             () -> {
               stop(client);
               flash("Помощники остановлены");
@@ -494,6 +520,25 @@ final class Panel extends Screen {
             "Бинды функций",
             "Раздел ZL Visuals в настройках клавиш",
             () -> client.setScreen(new KeybindsScreen(this, client.options)));
+        String[] hints = {
+          "Логотип, FPS и задержка",
+          "Экипировка и здоровье цели",
+          "Расстояние и направление",
+          "Оставшееся время предметов",
+          "Позиция, скорость и направление",
+          "Состояние четырёх частей брони",
+          "Список включённых функций",
+          "Активные эффекты и время",
+          "Голод и насыщение от еды",
+          "Нажатия клавиш движения",
+          "График скорости за 5 секунд",
+          "Местное время компьютера"
+        };
+        for (var p : LayoutScreen.Part.values()) {
+          var tile = p.tile();
+          toggle(
+              p.title + " HUD", !tile.hidden, hints[p.ordinal()], () -> tile.hidden = !tile.hidden);
+        }
       }
       case 11 -> {
         toggle(
@@ -531,8 +576,6 @@ final class Panel extends Screen {
         link("Вернуться к сканеру", "Настройки применяются сразу", () -> tab(4));
       }
     }
-    rh = Math.min(33, (h - 67) / Math.max(6, rows.size()));
-    if (focus >= rows.size()) focus = -1;
   }
 
   private void matches(List<Mark> data, boolean pinned, int count) {
@@ -572,17 +615,20 @@ final class Panel extends Screen {
   }
 
   private int rowAt(double x, double y) {
-    if (!hit(x, y, l + side + 10, top, rw, rh * rows.size())) return -1;
-    return (int) (y - top) / rh;
+    if (!hit(x, y, LEFT, TOP, COL * 2, STEP * 4)) return -1;
+    int col = (int) (x - LEFT) / COL, row = (int) (y - TOP) / STEP;
+    int i = (row + offset) * 2 + col;
+    return i < rows.size() && hit(x, y, LEFT + col * COL, TOP + row * STEP, COL - 14, STEP - 14)
+        ? i
+        : -1;
   }
 
   private int tabAt(double x, double y) {
-    if (!hit(x, y, l + 5, t + 40, side - 10, 11 * navH)) return -1;
-    return (int) (y - t - 40) / navH;
+    return hit(x, y, 14, 78, 176, 11 * 41) ? (int) (y - 78) / 41 : -1;
   }
 
   private boolean closeAt(double x, double y) {
-    return hit(x, y, l + w - 28, t + 7, 19, 18);
+    return hit(x, y, 908, 16, 36, 36);
   }
 
   private void click() {
@@ -601,7 +647,16 @@ final class Panel extends Screen {
   @Override
   public boolean mouseClicked(Click click, boolean dbl) {
     update();
-    double x = click.x(), y = click.y();
+    double x = (click.x() - l) / zoom, y = (click.y() - t) / zoom;
+    typing = hit(x, y, 602, 16, 286, 38);
+    if (typing) {
+      if (x >= 851 || click.button() == 1) {
+        query = "";
+        offset = 0;
+        focus = -1;
+      }
+      return true;
+    }
     if (closeAt(x, y)) {
       close();
       return true;
@@ -623,7 +678,13 @@ final class Panel extends Screen {
 
   @Override
   public boolean mouseScrolled(double x, double y, double dx, double dy) {
-    if (tab == 4 || tab == 5) {
+    update();
+    if (maxScroll() > 0) {
+      offset = Math.clamp(offset + (dy < 0 ? 1 : -1), 0, maxScroll());
+      focus = -1;
+      return true;
+    }
+    if (query.isBlank() && (tab == 4 || tab == 5)) {
       int count = tab == 4 ? 3 : 4, n = tab == 4 ? survey.results().size() : nav.pins().size();
       page = Math.clamp(page + (dy < 0 ? 1 : -1), 0, Math.max(0, (n - 1) / count));
       return true;
@@ -632,7 +693,45 @@ final class Panel extends Screen {
   }
 
   @Override
+  public boolean charTyped(net.minecraft.client.input.CharInput c) {
+    if (!typing) return super.charTyped(c);
+    if (c.isValidChar() && query.length() < 30) {
+      query += c.asString();
+      offset = 0;
+      focus = -1;
+      update();
+    }
+    return true;
+  }
+
+  @Override
   public boolean keyPressed(KeyInput key) {
+    if (key.key() == GLFW_KEY_F && (key.modifiers() & GLFW_MOD_CONTROL) != 0) {
+      typing = true;
+      return true;
+    }
+    if (key.key() == GLFW_KEY_ESCAPE && (typing || !query.isEmpty())) {
+      typing = false;
+      query = "";
+      focus = -1;
+      offset = 0;
+      return true;
+    }
+    if (typing) {
+      if (key.key() == GLFW_KEY_BACKSPACE) {
+        if (!query.isEmpty())
+          query = query.substring(0, query.offsetByCodePoints(query.length(), -1));
+        focus = -1;
+        offset = 0;
+        return true;
+      }
+      if (key.key() == GLFW_KEY_ENTER || key.key() == GLFW_KEY_DOWN) {
+        typing = false;
+        focus = rows.isEmpty() ? -1 : 0;
+        return true;
+      }
+      if (key.key() != GLFW_KEY_TAB) return true;
+    }
     if (keys.get("menu").matchesKey(key)) {
       close();
       return true;
@@ -648,162 +747,151 @@ final class Panel extends Screen {
               Math.floorMod(
                   (tab == 11 ? 4 : tab) + ((key.modifiers() & GLFW_MOD_SHIFT) != 0 ? -1 : 1), 11));
       case GLFW_KEY_UP -> focus = focus <= 0 ? rows.size() - 1 : focus - 1;
-      case GLFW_KEY_DOWN -> focus = (focus + 1) % rows.size();
+      case GLFW_KEY_DOWN -> focus = rows.isEmpty() ? -1 : (focus + 1) % rows.size();
       case GLFW_KEY_LEFT -> activate(focus, -1);
       case GLFW_KEY_RIGHT, GLFW_KEY_ENTER, GLFW_KEY_SPACE -> activate(focus, 1);
       default -> {
         return super.keyPressed(key);
       }
     }
+
+    if (focus >= 0) offset = Math.clamp(offset, Math.max(0, focus / 2 - 3), focus / 2);
     return true;
+  }
+
+  private void label(DrawContext g, String s, int x, int y, int size, boolean bold, int color) {
+    Face.print(g, s, x, y, size, bold, color);
+  }
+
+  private void card(DrawContext g, int i, int x, int y, boolean hot) {
+    var item = rows.get(i);
+    int w = COL - 14, right = x + w - 18;
+    Face.round(g, x, y, w, 99, 15, hot ? 0xff29292f : SHADE);
+    int span = 46;
+    if (item.toggle != null) {
+      boolean on = item.toggle;
+      if (on) Face.round(g, right - 47, y + 17, 50, 30, 15, 0x24ff882c);
+      Face.round(g, right - 44, y + 20, 44, 24, 12, on ? ACCENT : 0xff34343b);
+      Face.round(g, right - (on ? 21 : 41), y + 23, 18, 18, 9, on ? 0xffffffff : 0xff98989f);
+    } else if (item.value.equals("→")) {
+      Face.round(g, right - 31, y + 16, 31, 31, 10, 0x20ff832e);
+      Face.icon(g, 13, right - 26, y + 21, 21, ACCENT);
+    } else {
+      String v = Face.clip(item.value, 132, 15, true);
+      span = Math.round(Face.measure(v, 15, true)) + 20;
+      Face.round(g, right - span, y + 17, span, 29, 9, 0x15ff912f);
+      label(g, v, right - span + 10, y + 23, 15, true, 0xffffa361);
+    }
+    label(g, Face.clip(item.name, w - 46 - span, 18, true), x + 18, y + 21, 18, true, PAPER);
+    String desc = item.hint;
+    String first = Face.clip(desc, w - 36, 15, false);
+    if (first.endsWith("…") && !first.equals(desc)) {
+      int cut = first.lastIndexOf(' ');
+      if (cut > 0) {
+        label(g, desc.substring(0, cut), x + 18, y + 49, 15, false, MUTED);
+        label(
+            g,
+            Face.clip(desc.substring(cut + 1), w - 36, 15, false),
+            x + 18,
+            y + 68,
+            15,
+            false,
+            MUTED);
+        return;
+      }
+    }
+    label(g, first, x + 18, y + 54, 15, false, MUTED);
   }
 
   @Override
   public void render(DrawContext g, int mx, int my, float dt) {
     update();
-    int a = cfg.accent(), x = l + side + 10, r = l + w, sel = tab == 11 ? 4 : tab;
-    int hover = rowAt(mx, my);
+    double x = (mx - l) / zoom, y = (my - t) / zoom;
+    int hover = rowAt(x, y);
     if (hover < 0) hover = focus;
-    box(g, l - 2, t + 3, w + 4, h + 1, 0x52000000);
-    box(g, l, t, w, h, PANEL);
-    box(g, l, t, side, h, SIDE);
-    rect(g, l + side - 1, t + 3, 1, h - 6, 0xff253244);
-    logo(g, l + 11, t + 13, a);
-    text(g, "VISUALS", l + 39, t + 16, PAPER);
+    var m = g.getMatrices();
+    m.pushMatrix();
+    m.translate(l, t);
+    m.scale(zoom);
+    Face.round(g, -7, -3, W + 14, H + 15, 28, 0x40000000);
+    Face.round(g, -2, -2, W + 4, H + 4, 23, 0xff333337);
+    Face.round(g, 0, 0, W, H, 21, DARK);
+    Face.round(g, 0, 0, SIDE, H, 21, 0xff16161a);
+    rect(g, SIDE - 22, 0, 22, H, 0xff16161a);
+    rect(g, SIDE, 0, 1, H, 0xff26262a);
+    rect(g, SIDE, 70, W - SIDE, 1, 0xff29292e);
+    Face.round(g, 23, 18, 36, 36, 12, ACCENT);
+    label(g, "ZL", 30, 24, 19, true, 0xff201a14);
+    label(g, "Visuals", 69, 21, 23, true, PAPER);
     for (int i = 0; i < 11; i++) {
-      int y = t + 40 + navH * i;
-      boolean selected = sel == i;
-      if (selected || tabAt(mx, my) == i)
-        box(g, l + 6, y, side - 12, navH - 2, selected ? (a & 0xffffff) | 0x23000000 : TILE);
-      if (selected) rect(g, l + 6, y + 5, 2, Math.max(3, navH - 10), a);
-      int k = y + (navH - 10) / 2;
-      icon(g, i, l + 14, k, selected ? a : SUB);
-      text(g, TABS[i], l + 30, k, selected ? a : MUTED);
+      int yy = 78 + 41 * i;
+      boolean sel = query.isBlank() && (tab == 11 ? 4 : tab) == i;
+      if (sel) {
+        Face.round(g, 12, yy - 2, 180, 41, 14, 0x20ff832e);
+        Face.round(g, 15, yy + 1, 174, 35, 11, ACCENT);
+      } else if (tabAt(x, y) == i) Face.round(g, 15, yy + 1, 174, 35, 11, 0xff26262c);
+      int c = sel ? 0xff251a11 : 0xffc1c1c9;
+      Face.icon(g, i, 29, yy + 7, 23, c);
+      label(g, TABS[i], 63, yy + 9, 16, true, c);
     }
-    rect(g, l + 10, t + h - 31, side - 20, 1, 0xff273449);
-    text(g, "v1.1", l + 12, t + h - 19, SUB);
-    end(g, "1.21.11", l + side - 10, t + h - 19, MUTED);
-    text(g, TABS[tab], x + 2, t + 13, PAPER);
-    String tag =
-        switch (tab) {
-          case 2 -> "Помощники";
-          case 4 -> "Найдено  " + survey.results().size();
-          case 5 -> "Сохранено  " + nav.pins().size();
-          case 6 -> client.getCurrentFps() + " FPS";
-          default -> "";
-        };
-    end(g, tag, r - 38, t + 13, SUB);
-    if (tab == 1) {
-      box(g, r - 86, t + 3, 44, 28, 0xff263548);
-      Overlay.reticle(g, r - 64, t + 17, null);
+    rect(g, 20, 540, 164, 1, 0xff303038);
+    Face.round(g, 23, 553, 34, 34, 17, 0xff30251e);
+    Face.icon(g, 14, 28, 558, 24, ACCENT);
+    label(
+        g,
+        Face.clip(
+            client.player == null ? "ZL" : client.player.getName().getString(), 117, 15, true),
+        67,
+        551,
+        15,
+        true,
+        PAPER);
+    label(g, "Fabric  •  1.21.11", 67, 572, 13, false, SUB);
+    label(g, query.isBlank() ? TABS[tab] : "Поиск  ·  " + rows.size(), LEFT, 21, 23, true, PAPER);
+    if (tab == 1 && query.isBlank()) {
+      Face.round(g, 408, 11, 58, 48, 12, 0xff24252c);
+      m.pushMatrix();
+      m.translate(437, 35);
+      m.scale(2f);
+      Overlay.reticle(g, 0, 0, null);
+      m.popMatrix();
     }
-    box(g, r - 28, t + 7, 19, 18, closeAt(mx, my) ? 0xff724050 : TILE);
-    center(g, "×", r - 19, t + 12, PAPER);
-    for (int i = 0; i < rows.size(); i++) {
-      Row item = rows.get(i);
-      int y = top + rh * i, yy = y + (rh - 11) / 2;
-      box(g, x, y, rw, rh - 3, i == hover ? OVER : TILE);
-      int right = x + rw - 9;
-      int reserve = item.toggle != null ? 32 : width(item.value) + 13;
-      if (item.toggle != null) {
-        int py = yy - 2;
-        box(g, right - 23, py, 23, 12, item.toggle ? a : 0xff42516a);
-        box(g, right - (item.toggle ? 10 : 21), py + 2, 8, 8, item.toggle ? SIDE : PAPER);
-      } else end(g, fit(item.value, rw - 42), right, yy, a);
-      text(g, fit(item.name, rw - reserve - 16), x + 9, yy, i == hover ? 0xffffffff : PAPER);
+    Face.round(g, 602, 16, 286, 38, 12, typing ? ACCENT : 0xff242429);
+    Face.round(g, 603, 17, 284, 36, 11, 0xff1d1d22);
+    Face.icon(g, 11, 614, 23, 23, typing ? ACCENT : SUB);
+    String q = query;
+    while (Face.measure(q, 16, false) > 199) q = q.substring(1);
+    label(
+        g,
+        typing ? q + "|" : q.isEmpty() ? "Поиск по настройкам" : q,
+        646,
+        25,
+        16,
+        false,
+        typing || !query.isEmpty() ? PAPER : SUB);
+    if (!query.isEmpty()) Face.icon(g, 12, 855, 24, 21, SUB);
+    Face.icon(g, 12, 911, 20, 30, closeAt(x, y) ? ACCENT : MUTED);
+    for (int i = offset * 2; i < Math.min(rows.size(), offset * 2 + 8); i++)
+      card(g, i, LEFT + COL * (i % 2), TOP + STEP * (i / 2 - offset), hover == i);
+    if (rows.isEmpty()) label(g, "Ничего не найдено", LEFT, TOP + 18, 18, true, MUTED);
+    if (maxScroll() > 0) {
+      int th = 436 * 4 / (maxScroll() + 4);
+      Face.round(g, 949, TOP, 4, 436, 2, 0xff303035);
+      Face.round(g, 949, TOP + (436 - th) * offset / maxScroll(), 4, th, 2, ACCENT);
     }
-    if (tab == 4 && survey.results().isEmpty()) {
-      center(
-          g,
-          cfg.scan ? "Поиск в загруженных чанках" : "Сканер выключен",
-          x + rw / 2,
-          top + rh * 4 + 10,
-          SUB);
-    }
-    if (tab == 5 && nav.pins().isEmpty())
-      center(g, "В этом мире ещё нет меток", x + rw / 2, top + rh * 3 + 13, SUB);
-    if (tab == 6) {
-      int yy = top + rh * 5 + 5;
-      text(
-          g, "Меню   " + keys.get("menu").getBoundKeyLocalizedText().getString(), x + 8, yy, MUTED);
-      end(
-          g,
-          "Стоп   " + keys.get("stop").getBoundKeyLocalizedText().getString(),
-          x + rw - 8,
-          yy,
-          MUTED);
-    }
-    String hint =
-        switch (tab) {
-          case 2, 4, 11 -> "На FunTime эта сборка запрещена";
-          case 5 -> "ЛКМ выбрать    •    ПКМ удалить";
-          case 6 -> "FPS зависит от мира и компьютера";
-          default -> "ЛКМ вперёд    •    ПКМ назад    •    Tab";
-        };
-    int color = tab == 2 || tab == 4 || tab == 11 ? WARN : SUB;
-    if (hover >= 0 && hover < rows.size()) {
-      hint = rows.get(hover).hint;
-      color = MUTED;
-    }
-    if (System.nanoTime() < until) {
-      hint = notification;
-      color = a;
-    }
-    rect(g, x, t + h - 28, rw, 1, 0xff283749);
-    text(g, fit(hint, rw - 4), x + 2, t + h - 17, color);
-  }
-
-  private static void icon(DrawContext g, int which, int x, int y, int c) {
-    switch (which) {
-      case 7 -> center(g, "✦", x + 5, y, c);
-      case 8 -> center(g, "⚔", x + 5, y, c);
-      case 9 -> center(g, "☀", x + 5, y, c);
-      case 10 -> {
-        g.drawStrokedRectangle(x, y, 10, 9, c);
-        rect(g, x + 2, y + 2, 2, 5, c);
-        rect(g, x + 5, y + 2, 3, 2, c);
-      }
-      case 0 -> {
-        g.drawStrokedRectangle(x, y, 10, 7, c);
-        rect(g, x + 3, y + 8, 4, 1, c);
-      }
-      case 1 -> {
-        g.drawStrokedRectangle(x + 1, y + 1, 7, 7, c);
-        rect(g, x + 4, y - 1, 1, 4, c);
-        rect(g, x + 4, y + 6, 1, 4, c);
-        rect(g, x - 1, y + 4, 4, 1, c);
-        rect(g, x + 6, y + 4, 4, 1, c);
-      }
-      case 2 -> {
-        for (int i = 0; i < 5; i++) {
-          rect(g, x + 4 - i, y + i, 5, 1, c);
-          rect(g, x + 1 + i, y + 4 + i, 5, 1, c);
-        }
-      }
-      case 3 -> {
-        for (int i = -4; i <= 4; i++) {
-          int n = Math.abs(i);
-          rect(g, x + n, y + 4 + i, 9 - 2 * n, 1, c);
-        }
-        rect(g, x + 3, y + 3, 3, 3, SIDE);
-      }
-      case 4 -> {
-        g.drawStrokedRectangle(x, y, 9, 9, c);
-        rect(g, x + 2, y + 2, 5, 5, SIDE);
-        rect(g, x + 4, y + 4, 5, 1, c);
-        rect(g, x + 4, y, 1, 5, c);
-      }
-      case 5 -> {
-        box(g, x + 1, y, 7, 7, c);
-        rect(g, x + 3, y + 2, 3, 3, SIDE);
-        rect(g, x + 4, y + 7, 1, 3, c);
-      }
-      case 6 -> {
-        for (int i = 0; i < 3; i++) {
-          rect(g, x, y + 1 + 3 * i, 10, 1, c);
-          rect(g, x + (i == 1 ? 6 : 2), y + 3 * i, 2, 3, c);
-        }
-      }
-    }
+    rect(g, LEFT, 540, 704, 1, 0xff303036);
+    boolean alert = query.isBlank() && (tab == 2 || tab == 4 || tab == 11);
+    String info =
+        alert
+            ? "На FunTime эта сборка запрещена"
+            : tab == 5
+                ? "ЛКМ выбрать    •    ПКМ удалить"
+                : "ЛКМ вперёд    •    ПКМ назад    •    Ctrl + F для поиска";
+    if (hover >= 0 && hover < rows.size() && !alert) info = rows.get(hover).hint;
+    boolean flash = System.nanoTime() < until;
+    if (flash) info = notification;
+    label(g, Face.clip(info, 590, 14, false), LEFT, 562, 14, false, flash || alert ? WARN : MUTED);
+    label(g, "ZL   /   1.2", 856, 561, 14, true, SUB);
+    m.popMatrix();
   }
 }

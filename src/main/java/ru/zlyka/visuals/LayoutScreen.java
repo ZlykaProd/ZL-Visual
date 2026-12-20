@@ -11,7 +11,7 @@ import net.minecraft.text.Text;
 
 final class LayoutScreen extends Screen {
   enum Part {
-    BRAND("Статус", 146, 21, 7, 7),
+    BRAND("Статус", 160, 21, 7, 7),
     TARGET("Цель", 153, 102, 7, 33),
     ROUTE("Навигация", 165, 64, 7, 139),
     COOLDOWNS("Перезарядки", 140, 55, 7, 207),
@@ -20,7 +20,9 @@ final class LayoutScreen extends Screen {
     MODES("Функции", 116, 105, -7, 52),
     POTIONS("Эффекты", 130, 63, -7, 161),
     MEAL("Еда", 112, 32, -7, 228),
-    KEYS("Клавиши", 76, 52, 7, -76);
+    KEYS("Клавиши", 76, 52, 7, -76),
+    GRAPH("Скорость", 110, 33, 172, 7),
+    CLOCK("Часы", 76, 20, 7, -46);
     final String title;
     final int w, h, x, y;
 
@@ -50,7 +52,9 @@ final class LayoutScreen extends Screen {
 
     int px(int w, int h) {
       int mx = w - wide(w, h);
-      return tile().x >= 0 ? (int) Math.round(mx * tile().x) : x < 0 ? mx + x : x;
+      return tile().x >= 0
+          ? (int) Math.round(mx * tile().x)
+          : x < 0 ? mx + x : 7 + Math.round((x - 7) * Math.min(1f, Math.min(w / 510f, h / 400f)));
     }
 
     int py(int w, int h) {
@@ -169,7 +173,7 @@ final class LayoutScreen extends Screen {
     int mid = width / 2;
     if (moving == null) {
       int top = height / 2 - 48;
-      box(g, mid - 66, top, 132, 94, 0xec111c2c);
+      box(g, mid - 66, top, 132, 94, 0xf315151a);
       center(g, "Редактор HUD", mid, top + 9, cfg.accent());
       String[] lines = {
         "ЛКМ · переместить",
@@ -187,8 +191,8 @@ final class LayoutScreen extends Screen {
           w = p.wide(width, height),
           h = p.high(width, height);
       int a = p.tile().hidden ? 0xffab8c98 : p == hover ? PAPER : cfg.accent();
-      rect(g, x, y, w, h, p.tile().hidden ? 0x99351f30 : 0xe1142132);
-      g.drawStrokedRectangle(x, y, w, h, a);
+      Face.round(g, x, y, w, h, 5, a);
+      Face.round(g, x + 1, y + 1, w - 2, h - 2, 4, p.tile().hidden ? 0xff392631 : 0xff18191f);
       String label = (p.tile().hidden ? "× " : "") + p.title;
       if (p == hover) label += " " + p.tile().scale + "%";
       center(g, fit(label, w - 4), x + w / 2, y + h / 2 - 4, a);

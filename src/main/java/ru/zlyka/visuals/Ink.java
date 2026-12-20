@@ -12,23 +12,23 @@ final class Ink {
   }
 
   static final int PAPER = 0xffedf5fb,
-      MUTED = 0xffa4b1c6,
-      SUB = 0xff8899b1,
+      MUTED = 0xffb3b4be,
+      SUB = 0xff93959e,
       WARN = 0xffffbb73,
       RED = 0xffff7884;
-  static final int GLASS = 0xe4121926;
+  static final int GLASS = 0xd212141a;
 
   static TextRenderer font() {
     return MinecraftClient.getInstance().textRenderer;
   }
 
   static int width(String s) {
-    return font().getWidth(s);
+    return Math.round(Face.measure(s, 9.5f, true));
   }
 
   static String fit(String s, int w) {
     if (w <= 4) return "";
-    return width(s) <= w ? s : font().trimToWidth(s, w - width("…")) + "…";
+    return Face.clip(s, w, 9.5f, true);
   }
 
   static void rect(DrawContext g, int x, int y, int w, int h, int color) {
@@ -36,19 +36,11 @@ final class Ink {
   }
 
   static void box(DrawContext g, int x, int y, int w, int h, int color) {
-    if (w < 6 || h < 6) {
-      rect(g, x, y, w, h, color);
-      return;
-    }
-    rect(g, x + 2, y, w - 4, 1, color);
-    rect(g, x + 1, y + 1, w - 2, 1, color);
-    rect(g, x, y + 2, w, h - 4, color);
-    rect(g, x + 1, y + h - 2, w - 2, 1, color);
-    rect(g, x + 2, y + h - 1, w - 4, 1, color);
+    Face.round(g, x, y, w, h, color == GLASS ? 5 : 3, color);
   }
 
   static void text(DrawContext g, String s, int x, int y, int color) {
-    g.drawText(font(), s, x, y, color, false);
+    Face.print(g, s, x, y - 1, 9.5f, true, color);
   }
 
   static void end(DrawContext g, String s, int x, int y, int color) {

@@ -90,17 +90,17 @@ public final class Visuals {
     if (cfg == null || !cfg.styled) return false;
     switch (id.getPath()) {
       case "hud/hotbar" -> {
-        box(g, x - 2, y - 1, w + 4, h + 1, 0xe00a101d);
+        box(g, x - 2, y - 1, w + 4, h + 1, 0xd70c0c10);
         for (int i = 0; i < 9; i++) {
           int dx = x + 2 + i * 20;
-          box(g, dx, y + 1, 18, 19, 0xbf202f42);
+          box(g, dx, y + 1, 18, 19, 0xbf222329);
           rect(g, dx, y + 20, 18, 1, cfg.tone(i * .048) & 0x69ffffff);
         }
       }
       case "hud/hotbar_selection" -> {
         int a = cfg.accent();
         box(g, x + 1, y, 22, 23, a);
-        box(g, x + 2, y + 1, 20, 21, 0xff182738);
+        box(g, x + 2, y + 1, 20, 21, 0xff1a1b22);
         box(g, x + 2, y + 1, 20, 21, (a & 0xffffff) | 0x48000000);
         rect(g, x + 7, y, 10, 2, 0xfff6ffff);
       }

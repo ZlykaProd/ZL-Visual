@@ -119,7 +119,7 @@ public final class ZL implements ClientModInitializer {
                 Overlay.reticle(g, g.getScaledWindowWidth() / 2, g.getScaledWindowHeight() / 2, c);
             });
     reconnect.register();
-    LOG.info("ZL Visuals 1.1.0 • Fabric 1.21.11");
+    LOG.info("ZL Visuals 1.2.0 • Fabric 1.21.11");
   }
 
   private static void bind(String name, int code) {
@@ -132,9 +132,7 @@ public final class ZL implements ClientModInitializer {
 
   static void note(String message) {
     var c = MinecraftClient.getInstance();
-    if (c.player != null)
-      c.inGameHud.setOverlayMessage(
-          Text.literal("ZL  •  " + message).withColor(cfg.accent() & 0xffffff), false);
+    if (c.player != null) hud.notice(message);
   }
 
   static void stop(MinecraftClient c) {
