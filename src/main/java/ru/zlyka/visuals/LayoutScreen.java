@@ -11,18 +11,20 @@ import net.minecraft.text.Text;
 
 final class LayoutScreen extends Screen {
   enum Part {
-    BRAND("Статус", 160, 21, 7, 7),
-    TARGET("Цель", 153, 102, 7, 33),
-    ROUTE("Навигация", 165, 64, 7, 139),
-    COOLDOWNS("Перезарядки", 140, 55, 7, 207),
-    POSITION("Координаты", 140, 34, -7, -56),
-    ARMOR("Броня", 105, 30, -7, -98),
-    MODES("Функции", 116, 105, -7, 52),
-    POTIONS("Эффекты", 130, 63, -7, 161),
-    MEAL("Еда", 112, 32, -7, 228),
-    KEYS("Клавиши", 76, 52, 7, -76),
-    GRAPH("Скорость", 110, 33, 172, 7),
-    CLOCK("Часы", 76, 20, 7, -46);
+    BRAND("Статус", 240, 21, 7, 7),
+    TARGET("Цель", 153, 102, 0, -94),
+    ROUTE("Навигация", 165, 64, 7, 108),
+    COOLDOWNS("Перезарядки", 132, 71, 402, 7),
+    POSITION("Координаты", 177, 20, 7, 32),
+    ARMOR("Броня", 105, 46, -7, -111),
+    MODES("Функции", 111, 165, -7, 7),
+    POTIONS("Эффекты", 130, 81, 259, 7),
+    MEAL("Еда", 112, 32, 7, 179),
+    KEYS("Клавиши", 76, 96, -130, 7),
+    GRAPH("Скорость", 110, 33, 7, 59),
+    CLOCK("Часы", 76, 20, 127, 59),
+    BAG("Инвентарь", 179, 78, -7, -26);
+    boolean shown;
     final String title;
     final int w, h, x, y;
 
@@ -39,7 +41,7 @@ final class LayoutScreen extends Screen {
     }
 
     float scale(int w, int h) {
-      return tile().scale * .01f * Math.min(1f, Math.min(w / 510f, h / 400f));
+      return tile().scale * .01f * Math.min(1f, Math.min(w / 785f, h / 430f));
     }
 
     int wide(int w, int h) {
@@ -47,27 +49,34 @@ final class LayoutScreen extends Screen {
     }
 
     int high(int w, int h) {
-      return Math.round(this.h * scale(w, h));
+      return Math.round((this == TARGET ? hud.targetHeight() : this.h) * scale(w, h));
     }
 
     int px(int w, int h) {
       int mx = w - wide(w, h);
       return tile().x >= 0
           ? (int) Math.round(mx * tile().x)
-          : x < 0 ? mx + x : 7 + Math.round((x - 7) * Math.min(1f, Math.min(w / 510f, h / 400f)));
+          : x == 0
+              ? mx / 2
+              : x < 0
+                  ? mx - 7 + Math.round((x + 7) * Math.min(1f, Math.min(w / 785f, h / 430f)))
+                  : 7 + Math.round((x - 7) * Math.min(1f, Math.min(w / 785f, h / 430f)));
     }
 
     int py(int w, int h) {
       int my = h - high(w, h);
+      if (this == TARGET && tile().y < 0) return Math.max(0, my - 59);
       return tile().y >= 0
           ? (int) Math.round(my * tile().y)
           : y < 0
-              ? my + Math.round(y * Math.min(1f, Math.min(w / 510f, h / 400f)))
-              : Math.round(y * Math.min(1f, Math.min(w / 510f, h / 400f)));
+              ? my + Math.round(y * Math.min(1f, Math.min(w / 785f, h / 430f)))
+              : Math.round(y * Math.min(1f, Math.min(w / 785f, h / 430f)));
     }
 
     void draw(DrawContext g, Runnable render) {
       if (tile().hidden) return;
+      shown = true;
+      Ink.opacity = tile().opacity;
       int width = g.getScaledWindowWidth(), height = g.getScaledWindowHeight();
       var m = g.getMatrices();
       m.pushMatrix();
@@ -76,6 +85,7 @@ final class LayoutScreen extends Screen {
       try {
         render.run();
       } finally {
+        Ink.opacity = 80;
         m.popMatrix();
       }
     }
@@ -123,6 +133,7 @@ final class LayoutScreen extends Screen {
     if (c.button() == 1) p.tile().hidden = !p.tile().hidden;
     else if (c.button() == 0) {
       moving = p;
+      p.tile().group = "";
       dx = c.x() - p.px(width, height);
       dy = c.y() - p.py(width, height);
     }

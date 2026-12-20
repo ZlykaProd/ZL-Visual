@@ -10,8 +10,7 @@ import net.fabricmc.loader.api.FabricLoader;
 final class Config {
   private static final Path FILE =
       FabricLoader.getInstance().getConfigDir().resolve("zlvisuals.json");
-  private static final Gson JSON =
-      new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+  static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
   static final int[] COLORS = {0xff5ae4ca, 0xff9cb7ff, 0xffffad68, 0xfff497c2, 0xfff4f6ff};
   static final String[] TINTS = {"Мята", "Индиго", "Янтарь", "Сакура", "Белый"};
   static final int[] GOALS = {30, 45, 60, 90, 120, 144, 165, 240};
@@ -46,6 +45,8 @@ final class Config {
     double x = -1, y = -1;
     int scale = 100;
     boolean hidden;
+    String group = "";
+    int opacity = 80;
   }
 
   Tile tile(String key) {
@@ -63,7 +64,7 @@ final class Config {
   int tone(double offset) {
     if (!wave) return COLORS[tint];
     double phase = (System.nanoTime() % 24000000000L) / 24e9 * waveSpeed + offset;
-    return java.awt.Color.HSBtoRGB((float) (phase - Math.floor(phase)), .57f, 1);
+    return paint(theme, phase);
   }
 
   Performance.Original original;
@@ -76,24 +77,7 @@ final class Config {
   static Config read() {
     if (!Files.isRegularFile(FILE)) return new Config();
     try {
-      Config c = JSON.fromJson(Files.readString(FILE), Config.class);
-      if (c == null) return new Config();
-      c.cross = Math.clamp(c.cross, 0, 4);
-      c.size = Math.clamp(c.size, 2, 9);
-      c.gap = Math.clamp(c.gap, 0, 6);
-      c.tint = Math.clamp(c.tint, 0, COLORS.length - 1);
-      if (c.crossTint < 0) c.crossTint = c.tint;
-      c.validate();
-      c.hunger = Math.clamp(c.hunger, 2, 19);
-      c.heal = Math.clamp(c.heal, 2, 19);
-      c.radius = Math.clamp(c.radius, 1, 8);
-      c.target = Math.clamp(c.target, 0, GOALS.length - 1);
-      c.retry = Math.clamp(c.retry, 5, 60);
-      if (c.pins == null) c.pins = new ArrayList<>();
-      c.pins.removeIf(
-          m -> m == null || m.place() == null || m.label() == null || m.point() == null);
-      if (c.original != null && !c.original.valid()) c.original = null;
-      return c;
+      return parse(Files.readString(FILE));
     } catch (Exception e) {
       ZL.LOG.warn("Cannot read ZL Visuals configuration", e);
       try {
@@ -105,10 +89,74 @@ final class Config {
     }
   }
 
+  static Config parse(String raw) {
+    Config c = JSON.fromJson(raw, Config.class);
+    if (c == null) throw new IllegalArgumentException();
+    c.cross = Math.clamp(c.cross, 0, 4);
+    c.size = Math.clamp(c.size, 2, 9);
+    c.gap = Math.clamp(c.gap, 0, 6);
+    c.tint = Math.clamp(c.tint, 0, COLORS.length - 1);
+    if (c.crossTint < 0) c.crossTint = c.tint;
+    c.validate();
+    c.hunger = Math.clamp(c.hunger, 2, 19);
+    c.heal = Math.clamp(c.heal, 2, 19);
+    c.radius = Math.clamp(c.radius, 1, 8);
+    c.target = Math.clamp(c.target, 0, GOALS.length - 1);
+    c.retry = Math.clamp(c.retry, 5, 60);
+    if (c.pins == null) c.pins = new ArrayList<>();
+    c.pins.removeIf(m -> m == null || m.place() == null || m.label() == null || m.point() == null);
+    if (c.original != null && !c.original.valid()) c.original = null;
+    return c;
+  }
+
+  static final String[] THEMES = {
+    "Радуга", "Аврора", "Сакура", "Океан", "Лайм", "Лёд", "Свой цвет"
+  };
+  int theme,
+      trailTheme,
+      haloTheme,
+      ringTheme,
+      haloSize = 33,
+      haloHeight = 22,
+      trailWidth = 6,
+      ringTime = 24,
+      rodPause = 12,
+      shiftCharge = 90;
+  boolean snap = true, animations = true;
+  int magnetic = 6, trailGlow = 10, haloGlow = 10, ringGlow = 10;
+  private static final float[] hues = {0, .60f, .91f, .54f, .29f, .53f};
+
+  int paint(int style, double phase) {
+    if (style == 6) return COLORS[tint];
+    if (style == 0) return java.awt.Color.HSBtoRGB((float) (phase - Math.floor(phase)), .57f, 1);
+
+    return java.awt.Color.HSBtoRGB(
+        hues[style] + (float) Math.sin(phase * 6.283) * (style == 1 ? .17f : .065f),
+        style == 5 ? .16f : .54f,
+        1);
+  }
+
   void validate() {
+    trailGlow = Math.clamp(trailGlow, 1, 10);
+    haloGlow = Math.clamp(haloGlow, 1, 10);
+    ringGlow = Math.clamp(ringGlow, 1, 10);
+    theme = Math.clamp(theme, 0, 6);
+    trailTheme = Math.clamp(trailTheme, 0, 7);
+    ringTheme = Math.clamp(ringTheme, 0, 7);
+    haloTheme = Math.clamp(haloTheme, 0, 7);
+    haloSize = Math.clamp(haloSize, 18, 65);
+    haloHeight = Math.clamp(haloHeight, 12, 65);
+    trailWidth = Math.clamp(trailWidth, 2, 14);
+    ringTime = Math.clamp(ringTime, 10, 60);
+    rodPause = Math.clamp(rodPause, 5, 40);
+    shiftCharge = Math.clamp(shiftCharge, 50, 100);
+    magnetic = Math.clamp(magnetic, 2, 14);
+
     if (layout == null) layout = new java.util.HashMap<>();
     layout.values().removeIf(java.util.Objects::isNull);
     for (var t : layout.values()) {
+      if (t.group == null) t.group = "";
+      t.opacity = Math.clamp(t.opacity, 25, 100);
       t.scale = Math.clamp(t.scale, 60, 150);
       t.x = Math.clamp(t.x, -1, 1);
       t.y = Math.clamp(t.y, -1, 1);

@@ -16,6 +16,7 @@ final class Ink {
       SUB = 0xff93959e,
       WARN = 0xffffbb73,
       RED = 0xffff7884;
+  static int opacity = 80;
   static final int GLASS = 0xd212141a;
 
   static TextRenderer font() {
@@ -36,7 +37,10 @@ final class Ink {
   }
 
   static void box(DrawContext g, int x, int y, int w, int h, int color) {
-    Face.round(g, x, y, w, h, color == GLASS ? 5 : 3, color);
+    if (color == GLASS) {
+      Face.round(g, x - 1, y + 1, w + 2, h + 1, 6, 0x26000000);
+      Face.round(g, x, y, w, h, 4, ((opacity * 255 / 100) << 24) | 0x0c0d12);
+    } else Face.round(g, x, y, w, h, 3, color);
   }
 
   static void text(DrawContext g, String s, int x, int y, int color) {

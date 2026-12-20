@@ -53,6 +53,7 @@ public final class ZL implements ClientModInitializer {
     cfg = Config.read();
     cfg.validate();
     Aura.register();
+    ChatLayout.register();
     category = KeyBinding.Category.create(id("main"));
     bind("menu", GLFW.GLFW_KEY_RIGHT_SHIFT);
     bind("pin", GLFW.GLFW_KEY_B);
@@ -88,6 +89,21 @@ public final class ZL implements ClientModInitializer {
           "cross",
           "light"
         }) bind(name, GLFW.GLFW_KEY_UNKNOWN);
+    for (var part : LayoutScreen.Part.values()) bind("tile" + part.name(), GLFW.GLFW_KEY_UNKNOWN);
+    for (String id :
+        new String[] {
+          "gauges",
+          "charge",
+          "sounds",
+          "theme",
+          "snap",
+          "animations",
+          "weapon",
+          "dungeons",
+          "forts",
+          "villages",
+          "portals"
+        }) bind(id, GLFW.GLFW_KEY_UNKNOWN);
     ResourceManagerHelper.registerBuiltinResourcePack(
         id("forge"),
         FabricLoader.getInstance().getModContainer(MOD).orElseThrow(),
@@ -119,7 +135,7 @@ public final class ZL implements ClientModInitializer {
                 Overlay.reticle(g, g.getScaledWindowWidth() / 2, g.getScaledWindowHeight() / 2, c);
             });
     reconnect.register();
-    LOG.info("ZL Visuals 1.2.0 • Fabric 1.21.11");
+    LOG.info("ZL Visuals 1.3.0 • Fabric 1.21.11");
   }
 
   private static void bind(String name, int code) {
@@ -178,7 +194,77 @@ public final class ZL implements ClientModInitializer {
     if (c.currentScreen == null) {
       for (var key : keys.entrySet())
         while (key.getValue().wasPressed()) {
+          if (key.getKey().startsWith("tile")) {
+            var part = LayoutScreen.Part.valueOf(key.getKey().substring(4));
+            var tile = part.tile();
+            tile.hidden = !tile.hidden;
+            cfg.save();
+            note(part.title + on(!tile.hidden));
+            continue;
+          }
           switch (key.getKey()) {
+            case "weapon" -> {
+              var manager = c.getResourcePackManager();
+              if (manager.getEnabledIds().contains(PACK)
+                  ? manager.disable(PACK)
+                  : manager.enable(PACK)) c.options.refreshResourcePacks(manager);
+            }
+            case "theme" -> {
+              cfg.wave = true;
+              cfg.theme = (cfg.theme + 1) % Config.THEMES.length;
+              cfg.save();
+              note(Config.THEMES[cfg.theme]);
+            }
+            case "gauges" -> {
+              cfg.gauges = !cfg.gauges;
+              cfg.save();
+              note("Шкалы" + on(cfg.gauges));
+            }
+            case "charge" -> {
+              cfg.charge = !cfg.charge;
+              cfg.save();
+              note("Заряд" + on(cfg.charge));
+            }
+            case "sounds" -> {
+              cfg.sounds = !cfg.sounds;
+              cfg.save();
+              note("Звуки" + on(cfg.sounds));
+            }
+            case "snap" -> {
+              cfg.snap = !cfg.snap;
+              cfg.save();
+              note("Стыковка" + on(cfg.snap));
+            }
+            case "animations" -> {
+              cfg.animations = !cfg.animations;
+              cfg.save();
+              note("Анимации" + on(cfg.animations));
+            }
+            case "dungeons" -> {
+              cfg.dungeons = !cfg.dungeons;
+              cfg.save();
+              survey.clear();
+              note("Данжи" + on(cfg.dungeons));
+            }
+            case "forts" -> {
+              cfg.forts = !cfg.forts;
+              cfg.save();
+              survey.clear();
+              note("Крепости" + on(cfg.forts));
+            }
+            case "villages" -> {
+              cfg.villages = !cfg.villages;
+              cfg.save();
+              survey.clear();
+              note("Деревни" + on(cfg.villages));
+            }
+            case "portals" -> {
+              cfg.portals = !cfg.portals;
+              cfg.save();
+              survey.clear();
+              note("Порталы" + on(cfg.portals));
+            }
+
             case "menu" -> c.setScreen(new Panel());
             case "pin" -> nav.manual(c);
             case "scan" -> {

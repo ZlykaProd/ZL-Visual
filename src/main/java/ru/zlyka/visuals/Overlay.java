@@ -52,6 +52,7 @@ final class Overlay {
     java.util.Arrays.fill(speeds, 0);
     index = notifyTicks = 0;
 
+    Meter.reset();
     target = null;
     own.clear();
     pearls.clear();
@@ -139,6 +140,21 @@ final class Overlay {
     var c = MinecraftClient.getInstance();
     var p = c.player;
     if (c.world == null || p == null || c.options.hudHidden || c.currentScreen != null) return;
+    paint(g);
+  }
+
+  private static void title(DrawContext g, int icon, String title, int w, int h) {
+    box(g, 0, 0, w, h, GLASS);
+    Face.icon(g, icon, 4, 3, 13, cfg.accent());
+    text(g, title, 20, 5, cfg.tone(.07));
+    rect(g, 5, 17, w - 10, 1, 0x24ffffff);
+  }
+
+  void paint(DrawContext g) {
+    var c = MinecraftClient.getInstance();
+    var p = c.player;
+    if (p == null) return;
+    for (var part : LayoutScreen.Part.values()) part.shown = false;
     GRAPH.draw(
         g,
         () -> {
@@ -176,9 +192,7 @@ final class Overlay {
         });
     if (notifyTicks > 0) {
       String s = fit(message, g.getScaledWindowWidth() / 2);
-      int w = width(s) + 31,
-          x = (g.getScaledWindowWidth() - w) / 2,
-          y = g.getScaledWindowHeight() - 99;
+      int w = width(s) + 31, x = 7, y = g.getScaledWindowHeight() - 69;
       box(g, x, y, w, 19, GLASS);
       Face.icon(g, 7, x + 4, y + 2, 15, cfg.accent());
       text(g, s, x + 22, y + 6, PAPER);
@@ -191,13 +205,14 @@ final class Overlay {
             String ping =
                 c.isInSingleplayer() ? "SOLO" : entry == null ? "—" : entry.getLatency() + " ms";
             int a = cfg.accent();
-            box(g, 0, 0, 71, 21, GLASS);
-            Face.icon(g, 7, 3, 3, 15, a);
-            Face.print(g, "ZL Visuals", 20, 5, 9.5f, true, PAPER);
-            box(g, 74, 0, 44, 21, GLASS);
-            center(g, fit(c.getCurrentFps() + " FPS", 41), 96, 7, PAPER);
-            box(g, 121, 0, 39, 21, GLASS);
-            center(g, fit(ping, 35), 140, 7, cfg.tone(.12));
+            box(g, 0, 0, 21, 21, GLASS);
+            Face.icon(g, 7, 2, 2, 17, a);
+            box(g, 24, 0, 216, 21, GLASS);
+            text(g, "ZL Visuals", 30, 7, a);
+            for (int x : new int[] {82, 131, 186}) rect(g, x, 5, 1, 11, 0x55ffffff);
+            center(g, fit("FPS " + c.getCurrentFps(), 44), 107, 7, PAPER);
+            center(g, fit(ping.equals("SOLO") ? "Solo" : "Ping " + ping, 50), 159, 7, PAPER);
+            center(g, "TPS " + Meter.tps(), 213, 7, cfg.tone(.18));
           });
     if (cfg.hud && target != null && target.isAlive()) TARGET.draw(g, () -> target(g, c, 0, 0));
     ROUTE.draw(
@@ -222,46 +237,58 @@ final class Overlay {
       COOLDOWNS.draw(
           g,
           () -> {
-            int y = 0;
+            title(g, 15, "Перезарядки", 132, Math.min(3, own.size()) * 16 + 21);
+            int y = 20;
             for (var entry : own.entrySet()) {
-              if (y >= 54) break;
+              if (y >= 68) break;
               String name =
                   Registries.ITEM
                       .getOptionalValue(entry.getKey())
                       .map(i -> i.getName().getString())
                       .orElse(entry.getKey().getPath());
-              box(g, 0, y, 140, 16, GLASS);
+
               text(g, fit(name, 79), 6, y + 4, PAPER);
-              end(g, Logic.tenths(entry.getValue()) + "с", 134, y + 4, cfg.accent());
-              y += 18;
+              end(g, Logic.tenths(entry.getValue()) + "с", 126, y + 4, cfg.accent());
+              y += 16;
             }
           });
     POSITION.draw(
         g,
         () -> {
-          box(g, 0, 0, 140, 34, GLASS);
-          String xyz = p.getBlockX() + "  " + p.getBlockY() + "  " + p.getBlockZ();
-          text(g, "XYZ", 7, 6, cfg.accent());
-          text(g, fit(xyz, 104), 30, 6, PAPER);
-          double speed = Math.round(Math.hypot(p.getX() - p.lastX, p.getZ() - p.lastZ) * 200) / 10.;
-          text(g, speed + " м/с", 7, 20, MUTED);
+          String xyz = p.getBlockX() + ", " + p.getBlockY() + ", " + p.getBlockZ();
+          box(g, 0, 0, 177, 20, GLASS);
+          Face.icon(g, 5, 3, 3, 14, cfg.accent());
+          text(g, fit(xyz, 89), 19, 6, PAPER);
+          rect(g, 112, 5, 1, 10, 0x55ffffff);
           end(
               g,
-              switch (p.getHorizontalFacing()) {
-                case NORTH -> "Север";
-                case SOUTH -> "Юг";
-                case EAST -> "Восток";
-                default -> "Запад";
-              },
-              133,
-              20,
-              cfg.tone(.16));
+              "BPS  " + Math.round(speeds[(index + 99) % 100] * 10) / 10.,
+              170,
+              6,
+              cfg.tone(.12));
         });
+    if (!p.isSpectator())
+      BAG.draw(
+          g,
+          () -> {
+            title(g, 10, "Инвентарь", 179, 78);
+            for (int i = 0; i < 27; i++) {
+              var stack = p.getInventory().getStack(9 + i);
+              int x = 5 + i % 9 * 19, y = 20 + i / 9 * 19;
+              box(g, x, y, 17, 17, 0x24ffffff);
+              if (!stack.isEmpty()) {
+                g.drawItem(stack, x, y);
+                g.drawStackOverlay(font(), stack, x, y);
+              }
+            }
+          });
     if (!p.isSpectator()) {
       ARMOR.draw(
           g,
           () -> {
-            box(g, 0, 0, 105, 30, GLASS);
+            title(g, 2, "Броня", 105, 46);
+            g.getMatrices().pushMatrix();
+            g.getMatrices().translate(0, 16);
             for (int i = 0; i < 4; i++) {
               var item = p.getEquippedStack(GEAR[2 + i]);
               int x = 4 + i * 24;
@@ -282,54 +309,80 @@ final class Overlay {
                       : item.isEmpty() ? 0 : 1;
               bar(g, x, 24, 21, 2, remain, remain < .2 ? RED : cfg.tone(i * .04));
             }
+            g.getMatrices().popMatrix();
           });
       if (cfg.food && !p.getAbilities().creativeMode) MEAL.draw(g, () -> food(g, c));
     }
     MODES.draw(
         g,
         () -> {
-          String[] types = {"sprint", "shift", "eat", "potion", "fish", "scan", "fps"};
-          String[] names = {
-            "Спринт", "Приседание", "Авто-еда", "Зелье", "Рыбалка", "Сканер", "Авто FPS"
+          String[] types = {
+            "sprint", "shift", "eat", "potion", "fish", "scan", "fps", "halo", "trail", "rings",
+            "ambient"
           };
-          boolean[] flags = {
-            cfg.sprint, cfg.shift, cfg.eat, cfg.potion, cfg.fish, cfg.scan, cfg.original != null
+          String[] names = {
+            "Автоспринт",
+            "Авто-шифт",
+            "Авто-еда",
+            "Авто-зелье",
+            "Рыбалка",
+            "Сканер",
+            "Авто FPS",
+            "Нимб",
+            "Световой след",
+            "Круг прыжка",
+            "Атмосфера"
+          };
+          boolean[] active = {
+            cfg.sprint,
+            cfg.shift,
+            cfg.eat,
+            cfg.potion,
+            cfg.fish,
+            cfg.scan,
+            cfg.original != null,
+            cfg.halo,
+            cfg.trail,
+            cfg.rings,
+            cfg.ambient
           };
           int row = 0;
-          for (int i = 0; i < flags.length; i++)
-            if (flags[i]) {
-              int y = row * 15;
-              box(g, 0, y, 116, 14, GLASS);
-              rect(g, 3, y + 3, 2, 8, cfg.tone(row * .08));
-              text(g, names[i], 9, y + 3, PAPER);
+          for (int i = 0; i < active.length; i++)
+            if (active[i]) {
               var key = keys.get(types[i]);
-              end(
-                  g,
-                  key.isUnbound() ? "ON" : fit(key.getBoundKeyLocalizedText().getString(), 35),
-                  110,
-                  y + 3,
-                  cfg.tone(row * .08));
-              row++;
+              String suffix =
+                  key.isUnbound() ? "" : "   " + key.getBoundKeyLocalizedText().getString();
+              String line = fit(names[i] + suffix, 100);
+              int w = width(line) + 11, y = row * 15;
+              box(g, 111 - w, y, w, 14, GLASS);
+              end(g, line, 106, y + 3, cfg.tone(row++ * .076));
             }
         });
     POTIONS.draw(
         g,
         () -> {
+          title(g, 7, "Эффекты", 130, 21 + 15 * Math.min(4, p.getStatusEffects().size()));
           int i = 0;
           for (var e : p.getStatusEffects()) {
             if (i >= 4) break;
-            int y = i++ * 16;
-            box(g, 0, y, 130, 15, GLASS);
+            int y = 21 + i++ * 15;
+            g.drawGuiTexture(
+                net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED,
+                net.minecraft.client.gui.hud.InGameHud.getEffectTexture(e.getEffectType()),
+                4,
+                y,
+                12,
+                12);
             text(
                 g,
                 fit(
                     e.getEffectType().value().getName().getString()
                         + (e.getAmplifier() > 0 ? " " + (e.getAmplifier() + 1) : ""),
-                    83),
-                5,
-                y + 4,
+                    73),
+                19,
+                y + 2,
                 PAPER);
-            end(g, Logic.duration(e.isInfinite() ? -1 : e.getDuration()), 125, y + 4, cfg.accent());
+            end(g, Logic.duration(e.isInfinite() ? -1 : e.getDuration()), 125, y + 2, cfg.accent());
           }
         });
     KEYS.draw(
@@ -352,14 +405,47 @@ final class Overlay {
                 y + 4,
                 down ? 0xff0a1723 : PAPER);
           }
-          box(g, 0, 36, 76, 15, o.jumpKey.isPressed() ? cfg.accent() : GLASS);
-          rect(g, 27, 43, 22, 2, o.jumpKey.isPressed() ? 0xff101928 : PAPER);
+          for (int i = 0; i < 2; i++) {
+            int x = i * 39;
+            box(g, x, 36, 37, 24, GLASS);
+            center(g, i == 0 ? "ЛКМ" : "ПКМ", x + 18, 39, PAPER);
+            center(g, Meter.clicks(i) + " CPS", x + 18, 49, cfg.tone(i * .11));
+          }
+          box(g, 0, 62, 76, 15, o.jumpKey.isPressed() ? cfg.accent() : GLASS);
+          center(
+              g,
+              fit(o.jumpKey.getBoundKeyLocalizedText().getString(), 71),
+              38,
+              65,
+              o.jumpKey.isPressed() ? 0xff101928 : PAPER);
+          for (int i = 0; i < 2; i++) {
+            var key = i == 0 ? o.sprintKey : o.sneakKey;
+            box(g, i * 39, 79, 37, 16, key.isPressed() ? cfg.accent() : GLASS);
+            center(
+                g,
+                fit(
+                    key.getBoundKeyLocalizedText()
+                        .getString()
+                        .replace("Left ", "")
+                        .replace("Right ", "")
+                        .replace("Control", "Ctrl")
+                        .replace("Левый ", "")
+                        .replace("Правый ", ""),
+                    34),
+                i * 39 + 18,
+                83,
+                key.isPressed() ? 0xff101928 : PAPER);
+          }
         });
     if (cfg.noFire && p.isOnFire()) {
       int x = g.getScaledWindowWidth() / 2, y = g.getScaledWindowHeight() / 2;
       box(g, x - 25, y + 20, 50, 16, GLASS);
       center(g, "Горение", x, y + 24, WARN);
     }
+  }
+
+  int targetHeight() {
+    return 58 + Math.min(details.size(), 4) * 11;
   }
 
   private int target(DrawContext g, MinecraftClient c, int x, int y) {

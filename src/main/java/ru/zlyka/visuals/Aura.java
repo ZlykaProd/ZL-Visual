@@ -52,7 +52,7 @@ final class Aura {
       path.add(new Sample(at, clock));
     if (!cfg.rings) jumps.clear();
     path.removeIf(s -> clock - s.born > cfg.length);
-    jumps.removeIf(s -> clock - s.born >= 24);
+    jumps.removeIf(s -> clock - s.born >= cfg.ringTime);
   }
 
   private final Matrix4f matrix;
@@ -80,10 +80,15 @@ final class Aura {
     Vec3d at = p.getLerpedPos(delta);
     double time = clock + delta;
     if (third && cfg.halo && !p.isGliding() && !p.isSwimming()) {
-      Vec3d center = at.add(0, p.getHeight() + .225 + .028 * Math.sin(time * .15), 0);
-      a.circle(center, .33, .022, 1, time, true);
+      Vec3d center =
+          at.add(0, p.getHeight() + cfg.haloHeight * .01 + .028 * Math.sin(time * .15), 0);
+      a.power = cfg.haloGlow;
+      a.style = cfg.haloTheme;
+      a.circle(center, cfg.haloSize * .01, .022, 1, time, true);
     }
     if (third && cfg.trail && path.size() > 1) {
+      a.power = cfg.trailGlow;
+      a.style = cfg.trailTheme;
       Vec3d end = at;
       for (int i = path.size() - 2; i >= 0; i--) {
         var s = path.get(i);
@@ -95,22 +100,23 @@ final class Aura {
     }
     if (cfg.rings)
       for (var j : jumps) {
-        double t = (time - j.born) / 24, rad = cfg.ringSize * .1 * (1 - Math.pow(1 - t, 3));
+        a.power = cfg.ringGlow;
+        a.style = cfg.ringTheme;
+        double t = (time - j.born) / cfg.ringTime,
+            rad = cfg.ringSize * .1 * (1 - Math.pow(1 - t, 3));
         a.circle(j.at, .22 + rad, .035, 1 - t * t, time, false);
         a.circle(j.at, .17 + rad * .81, .013, (1 - t) * .65, time, true);
       }
   }
 
+  private int style, power;
+
   private int color(double phase, double alpha) {
     int rgb =
-        switch (cfg.palette) {
-          case 1 -> 0x4afaff;
-          case 2 -> 0xd88fff;
-          case 3 -> 0xffab48;
-          case 4 -> cfg.accent();
-          default -> java.awt.Color.HSBtoRGB((float) (phase - Math.floor(phase)), .74f, 1);
-        };
-    return (Math.clamp((int) (alpha * cfg.glow * 32), 0, 255) << 24) | (rgb & 0xffffff);
+        style == 0
+            ? (cfg.wave ? cfg.paint(cfg.theme, phase) : cfg.accent())
+            : cfg.paint(style - 1, phase);
+    return (Math.clamp((int) (alpha * cfg.glow * power * 3.2), 0, 255) << 24) | (rgb & 0xffffff);
   }
 
   private void vertex(Vec3d v, int color) {
@@ -149,7 +155,7 @@ final class Aura {
       double phase = time * .011 + strand * .08;
       var start = from.add(0, height + .075 * Math.sin(f * 7 + time * .08), 0);
       var end = to.add(0, height + .075 * Math.sin(g * 7 + time * .08), 0);
-      double width = strand == 0 ? .058 : .025;
+      double width = cfg.trailWidth * (strand == 0 ? .01 : .0042);
       for (int k = 0; k < 5; k++) {
         var l = side.multiply(BAND[k] * width);
         var r = side.multiply(BAND[k + 1] * width);

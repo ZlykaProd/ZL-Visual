@@ -117,7 +117,7 @@ final class Actions {
           p.swingHand(Hand.MAIN_HAND);
           lastBobber = bob == null ? -1 : bob.getId();
         }
-        rodDelay = bob == null ? 24 : 12;
+        rodDelay = bob == null ? 24 : cfg.rodPause;
       }
     }
   }
@@ -193,7 +193,7 @@ final class Actions {
         && !p.hasVehicle()
         && !p.isGliding()
         && !p.getAbilities().flying
-        && p.getAttackCooldownProgress(.5f) > .9f
+        && p.getAttackCooldownProgress(.5f) >= cfg.shiftCharge * .01f
         && c.crosshairTarget instanceof EntityHitResult hit
         && hit.getEntity() instanceof LivingEntity living
         && living.isAlive();
