@@ -1,1 +1,2 @@
 2a34b52acb7ee621ad9d5275e3bfe39a49e911a30d3dff669d582e4700b9cfe1  ZL-Visuals-1.0.0-mc1.21.11.jar
+9cd41baf2e4b0af9a6a19304c7d6fd9e8f87af9085c106a499bbf43a7b509493  ZL-Visuals-1.1.0-mc1.21.11.jar
