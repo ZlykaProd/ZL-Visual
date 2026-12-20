@@ -1,0 +1,157 @@
+{
+  "gui_light": "side",
+  "textures": {
+    "blade": "minecraft:block/polished_deepslate",
+    "edge": "minecraft:block/iron_block",
+    "trim": "minecraft:block/oxidized_copper",
+    "band": "minecraft:block/gold_block",
+    "grip": "minecraft:block/stripped_dark_oak_log",
+    "guard": "minecraft:block/polished_blackstone",
+    "jewel": "minecraft:block/sea_lantern",
+    "particle": "minecraft:block/polished_deepslate"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        12,
+        21,
+        -40
+      ],
+      "translation": [
+        0,
+        -0.7,
+        0
+      ],
+      "scale": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        -35
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        36
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.75,
+        0.75,
+        0.75
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        -9,
+        -32,
+        -12
+      ],
+      "translation": [
+        0.4,
+        1.4,
+        -1
+      ],
+      "scale": [
+        0.76,
+        0.76,
+        0.76
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        -78,
+        4
+      ],
+      "translation": [
+        0,
+        5.3,
+        -0.25
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        -9,
+        32,
+        12
+      ],
+      "translation": [
+        0.4,
+        1.4,
+        -1
+      ],
+      "scale": [
+        0.76,
+        0.76,
+        0.76
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        78,
+        -4
+      ],
+      "translation": [
+        0,
+        5.3,
+        -0.25
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    }
+  },
+  "elements": [
+    {"from":[7.09,-2.85,7.09],"to":[8.91,10.1,8.91],"faces":{"up":{"texture":"#grip","uv":[2,1.5,4.912,3.5]},"down":{"texture":"#grip","uv":[2,1.5,4.912,3.5]},"north":{"texture":"#grip","uv":[2,1.5,4.912,14.45]},"south":{"texture":"#grip","uv":[2,1.5,4.912,14.45]},"east":{"texture":"#grip","uv":[2,1.5,4.912,14.45]},"west":{"texture":"#grip","uv":[2,1.5,4.912,14.45]}}},
+    {"from":[7.02,-2.72,7.02],"to":[8.98,-2.36,8.98],"faces":{"up":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"down":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"north":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"south":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"east":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"west":{"texture":"#trim","uv":[2,1.5,5.136,3.5]}}},
+    {"from":[7.02,-1,7.02],"to":[8.98,-0.64,8.98],"faces":{"up":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"down":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"north":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"south":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"east":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"west":{"texture":"#trim","uv":[2,1.5,5.136,3.5]}}},
+    {"from":[7.02,0.72,7.02],"to":[8.98,1.08,8.98],"faces":{"up":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"down":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"north":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"south":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"east":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"west":{"texture":"#trim","uv":[2,1.5,5.136,3.5]}}},
+    {"from":[7.02,2.44,7.02],"to":[8.98,2.8,8.98],"faces":{"up":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"down":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"north":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"south":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"east":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"west":{"texture":"#trim","uv":[2,1.5,5.136,3.5]}}},
+    {"from":[7.02,4.16,7.02],"to":[8.98,4.52,8.98],"faces":{"up":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"down":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"north":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"south":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"east":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"west":{"texture":"#trim","uv":[2,1.5,5.136,3.5]}}},
+    {"from":[7.02,5.88,7.02],"to":[8.98,6.24,8.98],"faces":{"up":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"down":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"north":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"south":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"east":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"west":{"texture":"#trim","uv":[2,1.5,5.136,3.5]}}},
+    {"from":[7.02,7.6,7.02],"to":[8.98,7.96,8.98],"faces":{"up":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"down":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"north":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"south":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"east":{"texture":"#trim","uv":[2,1.5,5.136,3.5]},"west":{"texture":"#trim","uv":[2,1.5,5.136,3.5]}}},
+    {"from":[6.74,-3.67,6.74],"to":[9.26,-2.85,9.26],"faces":{"up":{"texture":"#edge","uv":[2,1.5,6.032,4.02]},"down":{"texture":"#edge","uv":[2,1.5,6.032,4.02]},"north":{"texture":"#edge","uv":[2,1.5,6.032,3.5]},"south":{"texture":"#edge","uv":[2,1.5,6.032,3.5]},"east":{"texture":"#edge","uv":[2,1.5,6.032,3.5]},"west":{"texture":"#edge","uv":[2,1.5,6.032,3.5]}}},
+    {"from":[6.475,8.65,6.475],"to":[9.525,10.35,9.525],"faces":{"up":{"texture":"#band","uv":[2,1.5,6.88,4.55]},"down":{"texture":"#band","uv":[2,1.5,6.88,4.55]},"north":{"texture":"#band","uv":[2,1.5,6.88,3.5]},"south":{"texture":"#band","uv":[2,1.5,6.88,3.5]},"east":{"texture":"#band","uv":[2,1.5,6.88,3.5]},"west":{"texture":"#band","uv":[2,1.5,6.88,3.5]}}},
+    {"from":[4.65,10.35,4.65],"to":[11.35,16.3,11.35],"faces":{"up":{"texture":"#blade","uv":[2,1.5,12.72,8.2]},"down":{"texture":"#blade","uv":[2,1.5,12.72,8.2]},"north":{"texture":"#blade","uv":[2,1.5,12.72,7.45]},"south":{"texture":"#blade","uv":[2,1.5,12.72,7.45]},"east":{"texture":"#blade","uv":[2,1.5,12.72,7.45]},"west":{"texture":"#blade","uv":[2,1.5,12.72,7.45]}}},
+    {"from":[4.375,10,4.375],"to":[11.625,11,11.625],"faces":{"up":{"texture":"#trim","uv":[2,1.5,13.6,8.75]},"down":{"texture":"#trim","uv":[2,1.5,13.6,8.75]},"north":{"texture":"#trim","uv":[2,1.5,13.6,3.5]},"south":{"texture":"#trim","uv":[2,1.5,13.6,3.5]},"east":{"texture":"#trim","uv":[2,1.5,13.6,3.5]},"west":{"texture":"#trim","uv":[2,1.5,13.6,3.5]}}},
+    {"from":[4.375,15.75,4.375],"to":[11.625,16.75,11.625],"faces":{"up":{"texture":"#trim","uv":[2,1.5,13.6,8.75]},"down":{"texture":"#trim","uv":[2,1.5,13.6,8.75]},"north":{"texture":"#trim","uv":[2,1.5,13.6,3.5]},"south":{"texture":"#trim","uv":[2,1.5,13.6,3.5]},"east":{"texture":"#trim","uv":[2,1.5,13.6,3.5]},"west":{"texture":"#trim","uv":[2,1.5,13.6,3.5]}}},
+    {"from":[3.1,10.9,6.0],"to":[5.1,15.8,10.0],"faces":{"up":{"texture":"#edge","uv":[2,1.5,5.2,5.5]},"down":{"texture":"#edge","uv":[2,1.5,5.2,5.5]},"north":{"texture":"#edge","uv":[2,1.5,5.2,6.4]},"south":{"texture":"#edge","uv":[2,1.5,5.2,6.4]},"east":{"texture":"#edge","uv":[2,1.5,8.4,6.4]},"west":{"texture":"#edge","uv":[2,1.5,8.4,6.4]}}},
+    {"from":[6.0,10.9,3.1],"to":[10.0,15.8,5.1],"faces":{"up":{"texture":"#edge","uv":[2,1.5,8.4,3.5]},"down":{"texture":"#edge","uv":[2,1.5,8.4,3.5]},"north":{"texture":"#edge","uv":[2,1.5,8.4,6.4]},"south":{"texture":"#edge","uv":[2,1.5,8.4,6.4]},"east":{"texture":"#edge","uv":[2,1.5,5.2,6.4]},"west":{"texture":"#edge","uv":[2,1.5,5.2,6.4]}}},
+    {"from":[7.12,12.24,2.84],"to":[8.88,14.23,3.36],"faces":{"up":{"texture":"#jewel","uv":[2,1.5,4.816,3.5]},"down":{"texture":"#jewel","uv":[2,1.5,4.816,3.5]},"north":{"texture":"#jewel","uv":[2,1.5,4.816,3.5]},"south":{"texture":"#jewel","uv":[2,1.5,4.816,3.5]},"east":{"texture":"#jewel","uv":[2,1.5,4,3.5]},"west":{"texture":"#jewel","uv":[2,1.5,4,3.5]}}},
+    {"from":[10.9,10.9,6.0],"to":[12.9,15.8,10.0],"faces":{"up":{"texture":"#edge","uv":[2,1.5,5.2,5.5]},"down":{"texture":"#edge","uv":[2,1.5,5.2,5.5]},"north":{"texture":"#edge","uv":[2,1.5,5.2,6.4]},"south":{"texture":"#edge","uv":[2,1.5,5.2,6.4]},"east":{"texture":"#edge","uv":[2,1.5,8.4,6.4]},"west":{"texture":"#edge","uv":[2,1.5,8.4,6.4]}}},
+    {"from":[6.0,10.9,10.9],"to":[10.0,15.8,12.9],"faces":{"up":{"texture":"#edge","uv":[2,1.5,8.4,3.5]},"down":{"texture":"#edge","uv":[2,1.5,8.4,3.5]},"north":{"texture":"#edge","uv":[2,1.5,8.4,6.4]},"south":{"texture":"#edge","uv":[2,1.5,8.4,6.4]},"east":{"texture":"#edge","uv":[2,1.5,5.2,6.4]},"west":{"texture":"#edge","uv":[2,1.5,5.2,6.4]}}},
+    {"from":[7.12,12.24,12.64],"to":[8.88,14.23,13.16],"faces":{"up":{"texture":"#jewel","uv":[2,1.5,4.816,3.5]},"down":{"texture":"#jewel","uv":[2,1.5,4.816,3.5]},"north":{"texture":"#jewel","uv":[2,1.5,4.816,3.5]},"south":{"texture":"#jewel","uv":[2,1.5,4.816,3.5]},"east":{"texture":"#jewel","uv":[2,1.5,4,3.5]},"west":{"texture":"#jewel","uv":[2,1.5,4,3.5]}}},
+    {"from":[5.425,16.75,5.425],"to":[10.575,17.8,10.575],"faces":{"up":{"texture":"#edge","uv":[2,1.5,10.24,6.65]},"down":{"texture":"#edge","uv":[2,1.5,10.24,6.65]},"north":{"texture":"#edge","uv":[2,1.5,10.24,3.5]},"south":{"texture":"#edge","uv":[2,1.5,10.24,3.5]},"east":{"texture":"#edge","uv":[2,1.5,10.24,3.5]},"west":{"texture":"#edge","uv":[2,1.5,10.24,3.5]}}},
+    {"from":[6.385,17.8,6.385],"to":[9.615,18.46,9.615],"faces":{"up":{"texture":"#guard","uv":[2,1.5,7.168,4.73]},"down":{"texture":"#guard","uv":[2,1.5,7.168,4.73]},"north":{"texture":"#guard","uv":[2,1.5,7.168,3.5]},"south":{"texture":"#guard","uv":[2,1.5,7.168,3.5]},"east":{"texture":"#guard","uv":[2,1.5,7.168,3.5]},"west":{"texture":"#guard","uv":[2,1.5,7.168,3.5]}}}
+  ]
+}

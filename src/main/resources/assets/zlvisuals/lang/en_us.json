@@ -1,0 +1,12 @@
+{
+  "key.category.zlvisuals.main": "ZL Visuals",
+  "key.zlvisuals.menu": "Open settings",
+  "key.zlvisuals.pin": "Place waypoint",
+  "key.zlvisuals.scan": "Toggle chunk scanner",
+  "key.zlvisuals.hud": "Toggle target panel",
+  "key.zlvisuals.fish": "Toggle fishing",
+  "key.zlvisuals.eat": "Toggle eating",
+  "key.zlvisuals.potion": "Toggle healing",
+  "key.zlvisuals.shift": "Toggle sneak",
+  "key.zlvisuals.stop": "Stop assistants and scanning"
+}

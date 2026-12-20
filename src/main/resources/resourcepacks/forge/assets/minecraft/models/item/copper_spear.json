@@ -1,0 +1,13 @@
+{
+  "parent": "zlvisuals:item/spear",
+  "textures": {
+    "blade": "minecraft:block/copper_block",
+    "edge": "minecraft:block/orange_terracotta",
+    "trim": "minecraft:block/exposed_copper",
+    "band": "minecraft:block/gold_block",
+    "grip": "minecraft:block/stripped_dark_oak_log",
+    "guard": "minecraft:block/polished_blackstone",
+    "jewel": "minecraft:block/sea_lantern",
+    "particle": "minecraft:block/copper_block"
+  }
+}

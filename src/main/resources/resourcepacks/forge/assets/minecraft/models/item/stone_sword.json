@@ -1,0 +1,13 @@
+{
+  "parent": "zlvisuals:item/sword",
+  "textures": {
+    "blade": "minecraft:block/stone",
+    "edge": "minecraft:block/polished_andesite",
+    "trim": "minecraft:block/deepslate_tiles",
+    "band": "minecraft:block/gold_block",
+    "grip": "minecraft:block/stripped_dark_oak_log",
+    "guard": "minecraft:block/polished_blackstone",
+    "jewel": "minecraft:block/sea_lantern",
+    "particle": "minecraft:block/stone"
+  }
+}

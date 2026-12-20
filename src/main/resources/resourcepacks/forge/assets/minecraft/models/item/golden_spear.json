@@ -1,0 +1,13 @@
+{
+  "parent": "zlvisuals:item/spear",
+  "textures": {
+    "blade": "minecraft:block/gold_block",
+    "edge": "minecraft:block/yellow_concrete",
+    "trim": "minecraft:block/polished_blackstone",
+    "band": "minecraft:block/diamond_block",
+    "grip": "minecraft:block/stripped_dark_oak_log",
+    "guard": "minecraft:block/polished_blackstone",
+    "jewel": "minecraft:block/sea_lantern",
+    "particle": "minecraft:block/gold_block"
+  }
+}
