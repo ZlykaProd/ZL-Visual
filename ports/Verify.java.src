@@ -1,0 +1,40 @@
+import java.nio.file.*;
+import java.util.*;
+import java.util.jar.*;
+import org.objectweb.asm.*;
+import org.objectweb.asm.tree.*;
+
+class Verify {
+  static ClassNode read(JarFile file,String name)throws Exception{
+    var node=new ClassNode();
+    try(var stream=file.getInputStream(Objects.requireNonNull(file.getJarEntry(name+".class"),name))){
+      new ClassReader(stream).accept(node, ClassReader.SKIP_DEBUG);
+    }
+    return node;
+  }
+  static Object get(AnnotationNode a,String key){return a.values.get(a.values.indexOf(key)+1);}
+  public static void main(String[] args)throws Exception{
+    int checks=0;
+    try(var game=new JarFile(args[0]);var mod=new JarFile(args[1])){
+      for(var entry:Collections.list(mod.entries())){
+        if(!entry.getName().endsWith("Fx.class"))continue;
+        ClassNode mix=read(mod,entry.getName().replace(".class",""));
+        var owner=((Type)((List<?>)get(mix.invisibleAnnotations.getFirst(),"value")).getFirst()).getInternalName();
+        var target=read(game,owner);
+        for(MethodNode m:mix.methods){
+          if(!m.name.startsWith("zl$"))continue;
+          String selector=(String)((List<?>)get(m.visibleAnnotations.getFirst(),"method")).getFirst();
+          String desc=m.desc.replace("Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;","");
+          String expected=selector.contains("(")?selector:selector+desc;
+          int count=0;
+          for(MethodNode candidate:target.methods)if((candidate.name+candidate.desc).equals(expected)&&
+              candidate.desc.equals(desc)&&((m.access^candidate.access)&Opcodes.ACC_STATIC)==0)count++;
+          if(count!=1)throw new AssertionError(m.name+" -> "+owner+"."+expected);
+          System.out.println("OK "+m.name+" -> "+owner);
+          checks++;
+        }
+      }
+    }
+    if(checks!=16)throw new AssertionError(checks);
+  }
+}

@@ -1,0 +1,22 @@
+modLoader="javafml"
+loaderVersion="[61,)"
+license="All Rights Reserved"
+[[mods]]
+modId="zlvisuals"
+version="1.7.1-preview.1"
+displayName="ZL Visuals"
+description="Client preview for Minecraft 1.21.11"
+displayTest="IGNORE_ALL_VERSION"
+logoFile="assets/zlvisuals/icon.png"
+[[dependencies.zlvisuals]]
+modId="forge"
+mandatory=true
+versionRange="[61.2.6,62)"
+ordering="NONE"
+side="CLIENT"
+[[dependencies.zlvisuals]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.21.11]"
+ordering="NONE"
+side="CLIENT"
