@@ -49,7 +49,7 @@ public final class Visuals {
 
   static final String[] SKIES = {"Обычное", "Аврора", "Сумерки", "Закат", "Космос"},
       LIGHTS = {"Обычный", "Лёд", "Сирень", "Тепло", "Мята"},
-      SWINGS = {"Обычная", "Взмах", "Выпад", "Срез", "Поворот"};
+      SWINGS = HandPose.STYLES;
   static final int[] SKY = {0, 0x269ea0, 0x674597, 0xf17b61, 0x141438},
       LIGHT = {0, 0x91ceff, 0xd398ff, 0xffbb82, 0x7affda};
 
@@ -126,44 +126,79 @@ public final class Visuals {
     boolean r = arm == Arm.RIGHT;
     if (!(r ? Feature.HAND_R : Feature.HAND_L).on()) return;
     float scale = (r ? cfg.rightScale : cfg.leftScale) * .01f;
-    m.scale(scale, scale, scale);
-    m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(r ? cfg.swingR : cfg.swingL));
+    float x = (r ? cfg.rightX : cfg.leftX) * .022f;
+    float y = (r ? cfg.rightY : cfg.leftY) * .022f;
+    float z = (r ? cfg.rightZ : cfg.leftZ) * .022f;
+    float angle = wristAngle(r);
     if (Feature.HANDS.on()) {
       double t = System.nanoTime() / 4.1e8;
-      m.translate(0, (float) Math.sin(t) * .004f * cfg.armSway, 0);
-      m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) Math.cos(t) * cfg.armSway * .34f));
+      y += (float) Math.sin(t) * .004f * cfg.armSway;
     }
-    m.translate(
-        (r ? cfg.rightX : cfg.leftX) * .022f,
-        (r ? cfg.rightY : cfg.leftY) * .022f,
-        (r ? cfg.rightZ : cfg.leftZ) * .022f);
+    // Place the wrist in camera space first. Scale and rotate around the resting grip.
+    float pivot = r ? .56f : -.56f;
+    m.translate(x + pivot, y - .52f, z - .72f);
+    m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(angle));
+    m.scale(scale, scale, scale);
+    m.translate(-pivot, .52f, .72f);
   }
 
-  public static boolean swing(MatrixStack m, int sign, float t) {
+  private static float wristAngle(boolean right) {
+    if (!(right ? Feature.HAND_R : Feature.HAND_L).on()) return 0;
+    float angle = right ? cfg.swingR : cfg.swingL;
+    if (Feature.HANDS.on())
+      angle += (float) Math.cos(System.nanoTime() / 4.1e8) * cfg.armSway * .34f;
+    return angle;
+  }
+
+  private static long previewStart;
+
+  static void preview() {
+    previewStart = System.nanoTime();
+  }
+
+  static void cancelPreview() {
+    previewStart = 0;
+  }
+
+  static boolean previewing() {
+    return previewStart != 0 && System.nanoTime() - previewStart < 2100000000L;
+  }
+
+  public static boolean steadyGrip() {
+    return cfg != null && cfg.steadyGrip && cfg.swing != 0;
+  }
+
+  public static boolean swing(MatrixStack m, int sign, float t, Arm arm) {
+    return animate(m, sign, t, arm, false);
+  }
+
+  public static boolean punch(MatrixStack m, float t, Arm arm) {
+    return animate(m, arm == Arm.RIGHT ? 1 : -1, t, arm, true);
+  }
+
+  private static boolean animate(MatrixStack m, int sign, float t, Arm arm, boolean empty) {
     if (cfg == null || cfg.swing == 0) return false;
-    float hit = (float) Math.sin(Math.PI * Math.pow(t, .67)) * cfg.power / 7f;
-    float arc = (float) Math.sin(2 * Math.PI * t) * cfg.power / 7f;
-    switch (cfg.swing) {
-      case 1 -> {
-        m.translate(-.25f * hit * sign, .12f * arc, -.12f * hit);
-        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-53 * hit * sign));
-        m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-66 * hit));
-      }
-      case 2 -> {
-        m.translate(-.18f * sign * hit, .09f * hit, -.48f * hit);
-        m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-68 * hit));
-      }
-      case 3 -> {
-        m.translate(-.38f * sign * hit, .125f * arc, 0);
-        m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(73 * hit * sign));
-        m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-45 * hit));
-      }
-      case 4 -> {
-        m.translate(-sign * .19f * hit, .14f * hit, -.14f * hit);
-        m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-360 * t * sign));
-        m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(27 * arc * sign));
-      }
+    if (previewing()) {
+      var p = net.minecraft.client.MinecraftClient.getInstance().player;
+      if (p != null && arm == p.getMainArm())
+        t = (System.nanoTime() - previewStart) % 1050000000L / 1050000000f;
     }
+    if (t <= 0 || t >= 1) return true;
+    var pose =
+        HandPose.at(cfg.swing, t, cfg.power, cfg.swingTempo, cfg.swingLift, sign)
+            .local(wristAngle(arm == Arm.RIGHT));
+    m.translate(pose.x(), pose.y(), pose.z());
+    if (empty) {
+      // A fist can follow the same path, but must stay attached to the forearm.
+      m.translate(sign * .64f, -.60f, -.72f);
+      m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(pose.yaw() * .6f));
+      m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(pose.pitch() * .4f));
+      m.translate(-sign * .64f, .60f, .72f);
+      return true;
+    }
+    m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(pose.roll()));
+    m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(pose.yaw()));
+    m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(pose.pitch()));
     return true;
   }
 

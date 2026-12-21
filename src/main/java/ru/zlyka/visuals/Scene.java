@@ -95,10 +95,12 @@ final class Scene {
   }
 
   private final GlowMesh m;
+  private final Patterns ink;
   private final double t;
 
   private Scene(WorldRenderContext ctx, double t) {
     m = new GlowMesh(ctx);
+    ink = new Patterns(ctx);
     this.t = t;
   }
 
@@ -152,6 +154,13 @@ final class Scene {
           w.type == 2
               ? f * (3 + 1.7 * Math.sin(i))
               : Math.max(0, 4 * f * (.72 - f)) * (.4 + .2 * Math.cos(i));
+      ink.particle(
+          w.type == 2 ? cfg.killPattern : cfg.jumpPattern,
+          q.add(r * Math.sin(a), y + .08, r * Math.cos(a)),
+          .105,
+          a + f * 2,
+          color(cfg.hitTheme, i / 24.),
+          1 - f);
       m.star(
           q.add(r * Math.sin(a), y + .08, r * Math.cos(a)),
           .105,
@@ -289,5 +298,6 @@ final class Scene {
         }
       }
     }
+    s.ink.draw(ctx);
   }
 }

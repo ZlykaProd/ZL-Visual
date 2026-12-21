@@ -145,7 +145,7 @@ public final class ZL implements ClientModInitializer {
                 Overlay.reticle(g, g.getScaledWindowWidth() / 2, g.getScaledWindowHeight() / 2, c);
             });
     reconnect.register();
-    LOG.info("ZL Visuals 1.5.0 • Fabric 1.21.11");
+    LOG.info("ZL Visuals 1.6.0 • Fabric 1.21.11");
   }
 
   private static void bind(String name, int code) {
@@ -324,7 +324,7 @@ public final class ZL implements ClientModInitializer {
               note("Мир · " + Visuals.LIGHTS[cfg.light]);
             }
             case "swing" -> {
-              cfg.swing = (cfg.swing + 1) % 5;
+              cfg.swing = (cfg.swing + 1) % HandPose.STYLES.length;
               cfg.save();
               note(Visuals.SWINGS[cfg.swing]);
             }

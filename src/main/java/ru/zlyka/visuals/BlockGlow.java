@@ -13,12 +13,14 @@ final class BlockGlow {
     "Тема ZL", "Магма", "Лёд", "Электро", "Пульс", "Космос", "Радуга", "Default"
   };
   private final GlowMesh mesh;
+  private final Patterns ink;
   private final Vec3d origin;
   private final double time;
   private int edges;
 
   private BlockGlow(WorldRenderContext ctx, OutlineRenderState state) {
     mesh = new GlowMesh(ctx);
+    ink = new Patterns(ctx);
     origin = Vec3d.of(state.pos());
     time = System.nanoTime() * 1e-9 * cfg.outlineSpeed * .55;
   }
@@ -32,6 +34,7 @@ final class BlockGlow {
     var glow = new BlockGlow(ctx, state);
     state.shape().forEachEdge(glow::edge);
     if (cfg.outlineFill > 0) state.shape().forEachBox(glow::fill);
+    glow.ink.draw(ctx);
     return false;
   }
 
@@ -74,6 +77,22 @@ final class BlockGlow {
         alpha(
             color(x + z),
             cfg.outlineFill * .006 * (cfg.outlineMode == 4 ? .55 + .45 * Math.sin(time * 2) : 1));
+    int texture = Patterns.surface(cfg.outlinePattern, cfg.outlineMode);
+    if (texture != 0) {
+      int tile = 11 + texture;
+      double opacity =
+          cfg.outlineAlpha
+              * .01
+              * Math.min(.94, cfg.outlineFill * .045)
+              * (.81 + .19 * Math.cos(time * 2.7));
+      int first = alpha(color(x + z), opacity), end = alpha(color(x + z + .5), opacity);
+      ink.quad(tile, a, b, c, d, first, end);
+      ink.quad(tile, e, h, g, f, first, end);
+      ink.quad(tile, a, e, f, b, first, end);
+      ink.quad(tile, c, g, h, d, first, end);
+      ink.quad(tile, d, h, e, a, first, end);
+      ink.quad(tile, b, f, g, c, first, end);
+    }
     mesh.face(a, b, c, d, tint);
     mesh.face(e, h, g, f, tint);
     mesh.face(a, e, f, b, tint);

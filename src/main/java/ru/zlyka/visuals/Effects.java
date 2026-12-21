@@ -69,6 +69,7 @@ final class Effects {
         && footprints.isEmpty()
         && (!third || (!Feature.WINGS.on() && !Feature.ORBIT.on()))) return;
     var mesh = new GlowMesh(ctx);
+    var ink = new Patterns(ctx);
     float delta = c.getRenderTickCounter().getTickProgress(false);
     double time = tick + delta;
     var at = p.getLerpedPos(delta);
@@ -77,12 +78,37 @@ final class Effects {
       var back = new Vec3d(Math.sin(yaw), 0, -Math.cos(yaw));
       var root = at.add(0, p.getHeight() * .71, 0).add(back.multiply(.19));
       for (int sign = -1; sign <= 1; sign += 2) {
-        double flap = .48 + .25 * Math.sin(time * .23);
+        double flap = .48 + .32 * Math.sin(time * .046 * cfg.flapSpeed);
         var axis =
             new Vec3d(Math.cos(yaw) * sign, 0, Math.sin(yaw) * sign)
                 .multiply(Math.cos(flap))
                 .add(back.multiply(Math.sin(flap)));
         double span = cfg.wingsSize * .1;
+        if (cfg.wingsPattern != 0) {
+          double flex = Math.sin(time * .046 * cfg.flapSpeed - .28);
+          var lift = new Vec3d(0, .86 * span, 0);
+          var tip = root.add(axis.multiply(1.48 * span)).add(0, span * (.07 + .12 * flex), 0);
+          int base = GlowMesh.alpha(shade(cfg.wingsTheme, time * .011 + .03), .86),
+              end = GlowMesh.alpha(shade(cfg.wingsTheme, time * .011 + .27), .97);
+          ink.quad(
+              7 + cfg.wingsPattern,
+              root.add(lift),
+              tip.add(lift),
+              tip.subtract(lift),
+              root.subtract(lift),
+              base,
+              end);
+          for (int i = 0; i < 5; i++) {
+            double f = (i + .5) / 5.;
+            mesh.star(
+                root.add(axis.multiply(span * (.3 + f)))
+                    .add(0, span * (.3 + .38 * f + flex * .1), 0),
+                .064,
+                shade(cfg.wingsTheme, time * .01 + f * .23),
+                .6 + .32 * Math.sin(i + time * .17));
+          }
+          continue;
+        }
         for (int feather = 0; feather < 7; feather++) {
           double f = feather / 6.;
           var base =
@@ -111,8 +137,10 @@ final class Effects {
                   p.getHeight() * .56 + .41 * Math.sin(angle * 2 + time * .06),
                   Math.sin(angle) * cfg.orbitSize * .1);
           int color = shade(cfg.orbitTheme, angle / 6.283);
-          if (prev == null) mesh.star(q, .17, color, 1);
-          else mesh.beam(prev, q, .026 * (1 - j / 16.), color, color, 1 - j / 16., 1);
+          if (prev == null) {
+            mesh.star(q, .17, color, .78);
+            ink.particle(cfg.orbitPattern, q, .136, Math.sin(time * .2) * .22, color, .97);
+          } else mesh.beam(prev, q, .026 * (1 - j / 16.), color, color, 1 - j / 16., 1);
           prev = q;
         }
       }
@@ -122,6 +150,17 @@ final class Effects {
       int color = shade(cfg.stepTheme, step.born * .018);
       var f = step.forward;
       var q = step.pos;
+      if (cfg.stepsPattern > 0) {
+        ink.plane(
+            cfg.stepsPattern + 3,
+            q,
+            new Vec3d(-f.z, 0, f.x).multiply(.146),
+            f.multiply(.146),
+            color,
+            color,
+            1 - t);
+        continue;
+      }
       mesh.beam(q.add(f.multiply(-.14)), q.add(f.multiply(-.065)), .04, color, color, 1 - t, .37);
       mesh.beam(q.add(f.multiply(-.03)), q.add(f.multiply(.12)), .05, color, color, 1 - t, .4);
     }
@@ -133,6 +172,13 @@ final class Effects {
         var pos =
             Feedback.burst.add(
                 Math.cos(a) * r, t * (.55 + Math.sin(i * 12.98)) - .68 * t * t, Math.sin(a) * r);
+        ink.particle(
+            cfg.sparksPattern,
+            pos,
+            cfg.sparkSize * .016 * (1 - t * t),
+            a + t * 1.7,
+            shade(cfg.sparkTheme, i * .073 + t * .28),
+            1 - t * t);
         mesh.star(
             pos,
             cfg.sparkSize * .016 * (1 - t * t),
@@ -143,6 +189,14 @@ final class Effects {
     if (target != null) {
       var q = target.getLerpedPos(delta).add(0, .035 + .06 * (1 + Math.sin(time * .21)), 0);
       double r = (target.getWidth() * .55 + .21) * cfg.focusSize / 9.;
+      ink.ring(
+          cfg.focusPattern,
+          q,
+          r,
+          -time * .04,
+          shade(cfg.focusTheme, .1),
+          shade(cfg.focusTheme, .26),
+          .8);
       Vec3d prev = q.add(r, 0, 0);
       for (int j = 1; j <= 56; j++) {
         double f = j / 56., a = f * 2 * Math.PI;
@@ -152,5 +206,6 @@ final class Effects {
         prev = pt;
       }
     }
+    ink.draw(ctx);
   }
 }

@@ -79,6 +79,7 @@ final class Aura {
     if ((!third || (!cfg.halo && !cfg.trail)) && jumps.isEmpty()) return;
     float delta = c.getRenderTickCounter().getTickProgress(false);
     Aura a = new Aura(ctx);
+    var ink = new Patterns(ctx);
     Vec3d at = p.getLerpedPos(delta);
     double time = clock + delta;
     if (third && cfg.halo && !p.isGliding() && !p.isSwimming()) {
@@ -86,6 +87,14 @@ final class Aura {
           at.add(0, p.getHeight() + cfg.haloHeight * .01 + .028 * Math.sin(time * .15), 0);
       a.power = cfg.haloGlow;
       a.style = cfg.haloTheme;
+      ink.ring(
+          cfg.haloPattern,
+          center,
+          cfg.haloSize * .012,
+          time * .006 * cfg.haloSpeed,
+          cfg.tone(0),
+          cfg.tone(.18),
+          cfg.haloGlow * .095);
       a.circle(center, cfg.haloSize * .01, .022, 1, time, true);
     }
     if (third && cfg.trail && path.size() > 1) {
@@ -97,6 +106,14 @@ final class Aura {
         double fade = 1 - (time - s.born) / (cfg.length + 1);
         if (fade > 0 && end.squaredDistanceTo(s.at) > .00001)
           a.ribbon(s.at, end, fade, Math.min(1, fade + 1.0 / cfg.length), time);
+        if ((i & 1) == 0)
+          ink.particle(
+              cfg.trailPattern,
+              s.at.add(0, .63 + Math.sin(i * .85 + time * .13) * .24, 0),
+              .108 * fade,
+              time * .03 + i * .5,
+              a.color(i * .06, 1),
+              fade * cfg.trailGlow * .09);
         end = s.at;
       }
     }
@@ -106,9 +123,18 @@ final class Aura {
         a.style = cfg.ringTheme;
         double t = (time - j.born) / cfg.ringTime,
             rad = cfg.ringSize * .1 * (1 - Math.pow(1 - t, 3));
+        ink.ring(
+            cfg.ringsPattern,
+            j.at,
+            .22 + rad,
+            time * .008 * cfg.textureSpeed,
+            a.color(.04 * time, 1),
+            a.color(.04 * time + .25, 1),
+            cfg.ringGlow * .095 * (1 - t * t));
         a.circle(j.at, .22 + rad, .035, 1 - t * t, time, false);
         a.circle(j.at, .17 + rad * .81, .013, (1 - t) * .65, time, true);
       }
+    ink.draw(ctx);
   }
 
   private int style, power;

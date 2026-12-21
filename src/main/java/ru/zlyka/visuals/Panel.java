@@ -16,41 +16,60 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 
 final class Panel extends Screen {
-  private static final String[] TABS = {
-    "Интерфейс",
-    "Бой",
-    "Действия",
-    "Облик",
-    "Сканер",
-    "Метки",
-    "Система",
-    "Сияние",
-    "Руки",
-    "Мир",
-    "HUD",
-    "Фильтры",
-    "Конфиги",
-    "Избранное",
-    "Раскладки",
-    "Инвентарь",
-    "Гардероб"
-  };
-  private static final int[] NAV = {0, 10, 1, 7, 8, 9, 3, 2, 4, 5, 6};
+  private static final String[] TABS = Catalog.TITLES;
+  private static final int[] NAV = Catalog.NAV;
+  private static final int[] ICONS = {0, 10, 4, 1, 2, 2, 5, 7, 8, 9, 3, 6, 14};
+  private static final java.util.Map<Integer, Integer> selections = new java.util.HashMap<>();
+  private static final java.util.ArrayDeque<String> recent = new java.util.ArrayDeque<>();
+  private static int navigation = 5;
+  private final java.util.Map<String, String> searchOptions = new java.util.HashMap<>();
+  private final List<String> chips = new ArrayList<>();
+  private final List<Integer> chipWidths = new ArrayList<>();
+  private int source, group;
+
+  private int positionId() {
+    return tab + group * 32;
+  }
+
+  int currentGroup() {
+    return group;
+  }
+
+  String rowTitle(int i) {
+    return rows.get(i).name;
+  }
+
+  String rowPath(int i) {
+    return rows.get(i).place.label();
+  }
+
+  private boolean searching() {
+    return !query.isBlank();
+  }
+
+  private void touch(Row r) {
+    if (r.key.isEmpty() || tab == 13 && group == 3 && !searching()) return;
+    recent.remove(r.key);
+    recent.addFirst(r.key);
+    if (recent.size() > 16) recent.removeLast();
+  }
 
   private static int navY(int slot) {
-    return Logic.navY(slot);
+    return slot >= 11 ? 505 + (slot - 11) * 42 : Logic.navY(slot);
   }
 
   private static final Logic.MenuMemory memory = new Logic.MenuMemory();
   private static String lastProfile = "";
 
   private void remember() {
-    memory.leave(tab, offset, page, expanded, !query.isEmpty() || typing);
+    memory.leave(positionId(), offset, page, expanded, !query.isEmpty() || typing);
+    selections.put(tab, group);
+    if (Catalog.parent(tab) == 5) navigation = tab;
     if (tab == 12) lastProfile = selected;
   }
 
   private void restore() {
-    var pos = memory.position(tab);
+    var pos = memory.position(positionId());
     offset = pos.offset();
     page = pos.page();
     expanded = pos.expanded();
@@ -63,6 +82,7 @@ final class Panel extends Screen {
   @Override
   public void removed() {
     finishDrag();
+    Visuals.cancelPreview();
     remember();
     super.removed();
   }
@@ -114,8 +134,8 @@ final class Panel extends Screen {
   private static final int W = 964,
       H = 604,
       SIDE = 204,
-      TOP = 90,
-      STEP = 113,
+      TOP = 116,
+      STEP = 107,
       COL = 359,
       LEFT = 232;
   private float zoom, l, t;
@@ -123,7 +143,32 @@ final class Panel extends Screen {
   private boolean typing;
   private String query = "";
 
-  private record Row(String name, String value, String hint, Boolean toggle, IntConsumer action) {}
+  private record Row(
+      String name,
+      String value,
+      String hint,
+      Boolean toggle,
+      IntConsumer action,
+      String key,
+      String id,
+      Catalog.Path place) {}
+
+  private void addRow(String name, String value, String hint, Boolean toggle, IntConsumer action) {
+    String key = source == 12 || source == 14 || dynamic ? "" : keyFor(name);
+    String id =
+        key.isEmpty()
+            ? switch (name) {
+              case "Назначить клавиши" -> "@keys";
+              case "Сохранить и выйти" -> "@close";
+              default -> "";
+            }
+            : key;
+    var place = Catalog.locate(id, source);
+    if (searching() || tab == 13 || place.section() == tab)
+      rows.add(new Row(name, value, hint, toggle, action, key, id, place));
+  }
+
+  private boolean dynamic;
 
   private final List<Row> rows = new ArrayList<>();
 
@@ -137,6 +182,14 @@ final class Panel extends Screen {
   private int expandedIndex = -1;
   private long opened = System.nanoTime(), changed = opened;
   private final java.util.Map<String, Float> toggles = new java.util.HashMap<>();
+  private final java.util.Map<String, Float> highlights = new java.util.HashMap<>();
+  private long lastFrame;
+  private double elapsed;
+  private float indicator = -1;
+
+  private float smooth(float value, float target) {
+    return cfg.animations ? Logic.approach(value, target, elapsed, 12 + cfg.menuSpeed * 2) : target;
+  }
 
   private record Option(String name, String value, IntConsumer change, Slider range) {}
 
@@ -317,7 +370,73 @@ final class Panel extends Screen {
         d -> set.accept(cycle(value, d, 0, 7)));
   }
 
+  private void reachPreset(int z, IntConsumer change) {
+    int[] depths = {0, 12, 28, 48, 80};
+    String[] labels = {"Стандарт", "Чуть дальше", "Средне", "Далеко", "Максимум"};
+    int at = java.util.Arrays.binarySearch(depths, -z);
+    option(
+        "Дистанция",
+        at < 0 ? "Своя" : labels[at],
+        d -> {
+          int next =
+              at >= 0
+                  ? Math.floorMod(at + d, depths.length)
+                  : Math.floorMod(-at - 1 + (d < 0 ? -1 : 0), depths.length);
+          change.accept(-depths[next]);
+        });
+  }
+
+  private int patternFamily = -1, patternIndex;
+  private IntConsumer choosePattern;
+
+  private boolean paletteVisible() {
+    return expandedIndex >= 0
+        && patternFamily >= 0
+        && choosePattern != null
+        && binding.isEmpty()
+        && System.nanoTime() >= until;
+  }
+
+  private int swatch(double x, double y) {
+    if (!paletteVisible() || !hit(x, y, LEFT, 549, 704, 46)) return -1;
+    int width = 704 / Patterns.NAMES[patternFamily].length;
+    int i = (int) ((x - LEFT) / width);
+    return i < Patterns.NAMES[patternFamily].length && x - LEFT - i * width < width - 5 ? i : -1;
+  }
+
+  private void drawPalette(DrawContext g, double x, double y) {
+    String[] choices = Patterns.NAMES[patternFamily];
+    int width = 704 / choices.length, hover = swatch(x, y);
+    for (int i = 0; i < choices.length; i++) {
+      int start = LEFT + i * width;
+      int accent = cfg.tone(i * .08);
+      boolean selected = i == patternIndex;
+      if (selected) Face.round(g, start - 1, 548, width - 3, 48, 12, accent);
+      Face.round(g, start, 549, width - 5, 46, 11, i == hover ? 0xff343b54 : 0xff1a2031);
+      int pick = patternFamily == 3 ? Patterns.surface(i, cfg.outlineMode) : i;
+      if (pick > 0) Patterns.preview(g, patternFamily * 4 + pick - 1, start + 4, 552, 40, accent);
+      int indent = pick > 0 ? 47 : 10;
+      label(
+          g,
+          Face.clip(choices[i], width - indent - 9, 14, true),
+          start + indent,
+          563,
+          14,
+          true,
+          selected ? accent : PAPER);
+    }
+  }
+
+  private void texture(int family, int index, IntConsumer change) {
+    patternFamily = family;
+    patternIndex = index;
+    choosePattern = change;
+    var names = Patterns.NAMES[family];
+    option("Текстура", names[index], d -> change.accept(cycle(index, d, 0, names.length - 1)));
+  }
+
   private void configure(String k) {
+    patternFamily = -1;
     controls.clear();
     var key = keys.get(k);
     if (key == null) return;
@@ -385,7 +504,9 @@ final class Panel extends Screen {
             10,
             160,
             v -> cfg.targetTicks = v);
-        flag("След урона", cfg.damageTrail, () -> cfg.damageTrail = !cfg.damageTrail);
+        if (k.equals("hud"))
+          flag("След урона", cfg.damageTrail, () -> cfg.damageTrail = !cfg.damageTrail);
+        else option("Данные цели", "Открыть →", d -> jumpTo("hud"));
         if (k.equals("tileTARGET")) {
           int i = targetPart;
           var part = cfg.pieces[i];
@@ -414,6 +535,7 @@ final class Panel extends Screen {
               "Шкала HP",
               new String[] {"Тема", "По здоровью", "Красная"}[cfg.barMode],
               d -> cfg.barMode = cycle(cfg.barMode, d, 0, 2));
+          option("Редактор частей", "Открыть →", d -> jumpTo("tileTARGET"));
         }
       }
       case "tileBRAND" -> {
@@ -510,8 +632,23 @@ final class Panel extends Screen {
             });
       }
       case "swing" -> {
-        option("Стиль", Visuals.SWINGS[cfg.swing], d -> cfg.swing = cycle(cfg.swing, d, 0, 4));
+        option(
+            "Стиль",
+            Visuals.SWINGS[cfg.swing],
+            d -> cfg.swing = cycle(cfg.swing, d, 0, HandPose.STYLES.length - 1));
         number("Амплитуда", cfg.power, 1, 10, v -> cfg.power = v);
+        number("Темп взмаха", cfg.swingTempo, 1, 10, v -> cfg.swingTempo = v);
+        number("Подъём", cfg.swingLift, 0, 10, v -> cfg.swingLift = v);
+        flag("Без просадки", cfg.steadyGrip, () -> cfg.steadyGrip = !cfg.steadyGrip);
+        option(
+            "Пример удара",
+            "Показать",
+            d -> {
+              if (client.player == null
+                  || !client.options.getPerspective().isFirstPerson()
+                  || cfg.swing == 0) flash("Включите вид от первого лица и выберите стиль ZL");
+              else Visuals.preview();
+            });
       }
       case "fps" ->
           option(
@@ -726,9 +863,9 @@ final class Panel extends Screen {
       case "zl_DYNAMIC" -> number("Расширение", cfg.spread, 1, 8, v -> cfg.spread = v);
       case "zl_HEALTH" -> number("Порог", cfg.lowHp + " HP", cfg.lowHp, 2, 16, v -> cfg.lowHp = v);
       case "zl_HAND_R" -> {
-        number("Правая · X", cfg.rightX, -10, 10, v -> cfg.rightX = v);
-        number("Правая · Y", cfg.rightY, -10, 10, v -> cfg.rightY = v);
-        number("Правая · Z", cfg.rightZ, -10, 10, v -> cfg.rightZ = v);
+        number("Вправо · X", cfg.rightX, -40, 40, v -> cfg.rightX = v);
+        number("Вверх · Y", cfg.rightY, -30, 30, v -> cfg.rightY = v);
+        number("Дальше · Z", -cfg.rightZ, -18, 80, v -> cfg.rightZ = -v);
         number("Размер", cfg.rightScale + " %", cfg.rightScale, 50, 150, v -> cfg.rightScale = v);
         number("Вращение", cfg.swingR + "°", cfg.swingR, -90, 90, x -> cfg.swingR = x);
         option(
@@ -739,11 +876,12 @@ final class Panel extends Screen {
               cfg.rightScale = 100;
               cfg.swingR = 0;
             });
+        reachPreset(cfg.rightZ, z -> cfg.rightZ = z);
       }
       case "zl_HAND_L" -> {
-        number("Левая · X", cfg.leftX, -10, 10, v -> cfg.leftX = v);
-        number("Левая · Y", cfg.leftY, -10, 10, v -> cfg.leftY = v);
-        number("Левая · Z", cfg.leftZ, -10, 10, v -> cfg.leftZ = v);
+        number("Вправо · X", cfg.leftX, -40, 40, v -> cfg.leftX = v);
+        number("Вверх · Y", cfg.leftY, -30, 30, v -> cfg.leftY = v);
+        number("Дальше · Z", -cfg.leftZ, -18, 80, v -> cfg.leftZ = -v);
         number("Размер", cfg.leftScale + " %", cfg.leftScale, 50, 150, v -> cfg.leftScale = v);
         number("Вращение", cfg.swingL + "°", cfg.swingL, -90, 90, x -> cfg.swingL = x);
         option(
@@ -754,6 +892,7 @@ final class Panel extends Screen {
               cfg.leftScale = 100;
               cfg.swingL = 0;
             });
+        reachPreset(cfg.leftZ, z -> cfg.leftZ = z);
       }
       case "zl_MOTION" -> {
         number("Скругление", cfg.hudRadius, 0, 10, v -> cfg.hudRadius = v);
@@ -776,15 +915,33 @@ final class Panel extends Screen {
       case "zl_EXPIRY" ->
           number("За сколько", cfg.expireSec + " с", cfg.expireSec, 3, 30, v -> cfg.expireSec = v);
     }
+    switch (k) {
+      case "halo" -> texture(0, cfg.haloPattern, v -> cfg.haloPattern = v);
+      case "rings" -> texture(0, cfg.ringsPattern, v -> cfg.ringsPattern = v);
+      case "trail" -> texture(1, cfg.trailPattern, v -> cfg.trailPattern = v);
+      case "zl_FOCUS" -> texture(0, cfg.focusPattern, v -> cfg.focusPattern = v);
+      case "zl_WINGS" -> texture(2, cfg.wingsPattern, v -> cfg.wingsPattern = v);
+      case "zl_STEPS" -> texture(1, cfg.stepsPattern, v -> cfg.stepsPattern = v);
+      case "zl_JUMP" -> texture(1, cfg.jumpPattern, v -> cfg.jumpPattern = v);
+      case "zl_SPARKS" -> texture(1, cfg.sparksPattern, v -> cfg.sparksPattern = v);
+      case "zl_ORBIT" -> texture(1, cfg.orbitPattern, v -> cfg.orbitPattern = v);
+      case "zl_KILL" -> texture(1, cfg.killPattern, v -> cfg.killPattern = v);
+      case "zl_OUTLINE" -> texture(3, cfg.outlinePattern, v -> cfg.outlinePattern = v);
+    }
+    if (k.equals("zl_WINGS"))
+      number("Скорость взмаха", cfg.flapSpeed, 0, 10, v -> cfg.flapSpeed = v);
+    if (k.equals("halo")) number("Вращение узора", cfg.haloSpeed, 0, 10, v -> cfg.haloSpeed = v);
+    if (k.equals("rings"))
+      number("Вращение узора", cfg.textureSpeed, 0, 10, v -> cfg.textureSpeed = v);
   }
 
   private void settings() {
     controls.clear();
     expandedIndex = -1;
-    if (expanded.isEmpty() || tab == 12) return;
+    if (expanded.isEmpty() || (tab == 12 && !searching())) return;
     for (int i = 0; i < rows.size(); i++)
       if (rows.get(i).name.equals(expanded)) {
-        String key = keyFor(expanded);
+        String key = rows.get(i).key;
         if (!key.isEmpty()) {
           expandedIndex = i;
           configure(key);
@@ -830,6 +987,7 @@ final class Panel extends Screen {
     fold();
     changed = System.nanoTime();
     if (!close) {
+      touch(rows.get(i));
       expanded = s;
       settings();
       offset = Math.max(offset, i / 2 - 3 + optionRows());
@@ -851,7 +1009,7 @@ final class Panel extends Screen {
   }
 
   private Slider dragging;
-  private int trackStart;
+  private int trackStart, slideIndex;
 
   private void slide(double x) {
     double t = Math.clamp((x - trackStart) / 96., 0, 1);
@@ -904,6 +1062,20 @@ final class Panel extends Screen {
               : "Точная настройка   •   ЛКМ увеличить, ПКМ уменьшить";
       label(g, Face.clip(hint, 635, 14, false), LEFT + 43, top + pad + 6, 14, false, MUTED);
     }
+    if (optionRows() == 2 && top + STEP >= TOP && top + STEP < TOP + 4 * STEP) {
+      String hint =
+          switch (rows.get(expandedIndex).key) {
+            case "zl_HAND_R", "zl_HAND_L" ->
+                "Тяните «Дальше · Z» вправо. При перетаскивании видна рука в игре.";
+            case "swing" ->
+                "Пример покажет два взмаха без атаки. Темп меняет только движение руки.";
+            default -> "";
+          };
+      if (!hint.isEmpty()) {
+        Face.icon(g, 6, LEFT + 20, top + STEP + 53, 19, ACCENT);
+        label(g, hint, LEFT + 49, top + STEP + 53, 15, false, MUTED);
+      }
+    }
     int pos = LEFT + expandedIndex % 2 * COL + 20;
     if (top > TOP) Face.round(g, pos, top - 16, 3, 20, 1, ACCENT);
     for (int j = 0; j < controls.size(); j++) {
@@ -919,6 +1091,16 @@ final class Panel extends Screen {
           15,
           true,
           PAPER);
+      if (control.name.equals("Текстура")) {
+        if (patternFamily >= 0) {
+          int family = patternFamily;
+          int pick = java.util.Arrays.asList(Patterns.NAMES[family]).indexOf(control.value);
+
+          if (family == 3) pick = Patterns.surface(pick, cfg.outlineMode);
+          if (pick > 0)
+            Patterns.preview(g, family * 4 + pick - 1, xx + 148, yy + 1, 26, cfg.tone(.07 * j));
+        }
+      }
       var range = control.range;
       if (range != null) {
         int n = Math.round(range.fraction() * 96);
@@ -941,7 +1123,8 @@ final class Panel extends Screen {
 
   Panel() {
     super(Text.literal("ZL Visuals"));
-    tab = memory.last();
+    tab = memory.last() % 32;
+    group = selections.getOrDefault(tab, 0);
     restore();
   }
 
@@ -952,25 +1135,59 @@ final class Panel extends Screen {
 
   @Override
   public void renderBackground(DrawContext g, int x, int y, float dt) {
+    if (Visuals.previewing() || handDrag()) return;
     g.fillGradient(0, 0, width, height, 0x81080f19, 0xad080e18);
   }
 
   void tab(int next) {
+    if (next == 16) choose(7, 2);
+    else choose(next, selections.getOrDefault(next, 0));
+  }
+
+  private void choose(int next, int filter) {
     finishDrag();
     remember();
-    query = "";
-    typing = false;
-    offset = 0;
+    typing = naming = false;
+    query = confirm = "";
     fold();
-    naming = false;
-    confirm = "";
-    opened = System.nanoTime();
     tab = next;
-    page = 0;
+    group = filter;
+    if (Catalog.parent(next) == 5) navigation = next;
+    opened = System.nanoTime();
     focus = -1;
     until = 0;
     restore();
     update();
+  }
+
+  private void jumpTo(String key) {
+    var path = Catalog.locate(key, tab);
+    choose(path.section(), path.group());
+    for (int i = 0; i < rows.size(); i++)
+      if (rows.get(i).key.equals(key)) {
+        fold();
+        open(i);
+        focus = i;
+        offset = Math.clamp(i / 2, 0, maxScroll());
+        return;
+      }
+  }
+
+  private void locate(Row r) {
+    if (r.key.equals(Feature.CLOSET.key())) {
+      tab(16);
+      return;
+    }
+    choose(r.place.section(), r.place.group());
+    for (int i = 0; i < rows.size(); i++) {
+      var item = rows.get(i);
+      if (!item.id.equals(r.id) || !item.name.equals(r.name)) continue;
+      fold();
+      if (!item.key.isEmpty()) open(i);
+      focus = i;
+      offset = Math.clamp(i / 2, 0, maxScroll());
+      return;
+    }
   }
 
   private void flash(String s) {
@@ -979,11 +1196,11 @@ final class Panel extends Screen {
   }
 
   private void toggle(String name, boolean value, String hint, Runnable f) {
-    rows.add(new Row(name, "", hint, value, d -> f.run()));
+    addRow(name, "", hint, value, d -> f.run());
   }
 
   private void row(String name, String value, String hint, IntConsumer act) {
-    rows.add(new Row(name, value, hint, null, act));
+    addRow(name, value, hint, null, act);
   }
 
   private void link(String name, String hint, Runnable act) {
@@ -1001,37 +1218,145 @@ final class Panel extends Screen {
     t = (height - H * zoom) / 2;
     rows.clear();
 
-    if (tab == 12) profileRows();
-    else if (query.isBlank() && tab != 13) populate(tab);
+    source = tab;
+    if (tab == 12 && !searching()) profileRows();
     else {
       int oldPage = page;
-      for (int i = 0; i < 12; i++) populate(i);
-      populate(14);
-      populate(15);
+      // Preserve source-specific actions while routing each control to its canonical category.
+      for (int origin : new int[] {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15}) {
+        if (!searching() && tab != 13 && !usesOrigin(origin)) continue;
+        source = origin;
+        page = origin == tab ? oldPage : 0;
+        populate(origin);
+        if (origin == tab && !searching()) oldPage = page;
+      }
       page = oldPage;
-
-      var seen = new java.util.HashSet<String>();
-      String q = query.strip().toLowerCase(java.util.Locale.ROOT);
-      rows.removeIf(
-          r ->
-              (tab == 13 && q.isEmpty() && !cfg.favorites.contains(r.name))
-                  || !matchesQuery(r, q)
-                  || !seen.add(r.name));
+      if (searching()) {
+        var q = Catalog.clean(query);
+        var ranks = new java.util.IdentityHashMap<Row, Integer>();
+        var seen = new java.util.HashSet<String>();
+        rows.removeIf(
+            r -> {
+              if (!seen.add(r.name)) return true;
+              int rank = Catalog.rank(q, r.id, r.name, optionsOf(r));
+              ranks.put(r, rank);
+              return rank > 4;
+            });
+        rows.sort(java.util.Comparator.comparingInt(ranks::get));
+      } else if (tab == 13) {
+        rows.removeIf(r -> r.key.isEmpty() || !personal(r, group));
+        if (group == 3) {
+          var recents = List.copyOf(recent);
+          rows.sort(java.util.Comparator.comparingInt(r -> recents.indexOf(r.key)));
+        }
+      } else if (tab != 12) {
+        rows.sort(java.util.Comparator.comparingInt(r -> r.place.order()));
+      }
     }
-
+    buildRail();
+    if (!searching() && group != 0 && tab != 13) rows.removeIf(r -> r.place.group() != group);
     settings();
     if (focus >= rows.size()) focus = -1;
     offset = Math.clamp(offset, 0, maxScroll());
   }
 
-  private boolean matchesQuery(Row row, String q) {
-    if (q.isEmpty() || row.name.toLowerCase(java.util.Locale.ROOT).contains(q)) return true;
-    String key = keyFor(row.name);
-    if (key.isEmpty()) return false;
-    configure(key);
-    for (var o : controls) if (o.name.toLowerCase(java.util.Locale.ROOT).contains(q)) return true;
-    return key.equals("zl_OUTLINE")
-        && String.join(" ", BlockGlow.STYLES).toLowerCase(java.util.Locale.ROOT).contains(q);
+  private boolean usesOrigin(int origin) {
+    if (origin == tab) return true;
+    return switch (tab) {
+      case 1 -> origin == 7;
+      case 2 -> origin == 6;
+      case 3 -> origin == 1;
+      case 7, 8 -> origin == 3;
+      case 9 -> origin == 3 || origin == 7;
+      default -> false;
+    };
+  }
+
+  private boolean personal(Row r, int mode) {
+    return switch (mode) {
+      case 1 -> Boolean.TRUE.equals(r.toggle) || (r.key.equals("fps") && cfg.original != null);
+      case 2 -> keys.containsKey(r.key) && !keys.get(r.key).isUnbound();
+      case 3 -> recent.contains(r.key);
+      default -> cfg.favorites.contains(r.name);
+    };
+  }
+
+  private String optionsOf(Row r) {
+    if (r.key.isEmpty()) return "";
+    return searchOptions.computeIfAbsent(
+        r.key,
+        key -> {
+          configure(key);
+          StringBuilder b = new StringBuilder();
+          for (var o : controls) if (!o.name.equals("Бинд")) b.append(o.name).append(' ');
+          if (patternFamily >= 0)
+            b.append(" текстуры ").append(String.join(" ", Patterns.NAMES[patternFamily]));
+          if (key.equals("swing")) b.append(String.join(" ", HandPose.STYLES));
+          if (key.equals("zl_OUTLINE")) b.append(String.join(" ", BlockGlow.STYLES));
+          return Catalog.clean(b.toString());
+        });
+  }
+
+  private int chipSelected() {
+    if (Catalog.parent(tab) == 5)
+      for (int i = 0; i < Catalog.PLACE_PAGES.length; i++)
+        if (tab == Catalog.PLACE_PAGES[i]) return i;
+    return group;
+  }
+
+  private void buildRail() {
+    chips.clear();
+    chipWidths.clear();
+    if (searching()) return;
+    if (tab == 13) chips.addAll(List.of(Catalog.PERSONAL));
+    else if (Catalog.parent(tab) == 5) chips.addAll(List.of(Catalog.PLACES));
+    else {
+      var labels = Catalog.groups(tab);
+      for (int i = 0; i < labels.size(); i++) {
+        String title = labels.get(i);
+        if (i == 0) title += "  " + rows.size();
+        chips.add(title);
+      }
+    }
+    for (var text : chips) chipWidths.add(Math.round(Face.measure(text, 15, true)) + 28);
+  }
+
+  private int chipAt(double x, double y) {
+    int start = LEFT;
+    for (int i = 0; i < chips.size(); i++) {
+      int w = chipWidths.get(i);
+      if (hit(x, y, start, 68, w, 33)) return i;
+      start += w + 6;
+    }
+    return -1;
+  }
+
+  private void filter(int n) {
+    if (n < 0 || n >= chips.size()) return;
+    if (Catalog.parent(tab) == 5) tab(Catalog.PLACE_PAGES[n]);
+    else choose(tab, n);
+  }
+
+  private void drawRail(DrawContext g, double x, double y) {
+    if (chips.isEmpty()) {
+      String info =
+          searching()
+              ? "Нажмите на путь под названием, чтобы перейти в раздел"
+              : tab == 12
+                  ? "Выберите профиль или создайте новый в строке сверху"
+                  : "Выберите готовую раскладку или откройте редактор HUD";
+      label(g, info, LEFT, 76, 15, false, MUTED);
+      return;
+    }
+    int start = LEFT, hot = chipAt(x, y);
+    for (int i = 0; i < chips.size(); i++) {
+      boolean active = i == chipSelected();
+      int w = chipWidths.get(i);
+      Face.round(g, start, 68, w, 33, 11, active ? ACCENT : hot == i ? 0xff313950 : 0xff1d2334);
+      label(
+          g, chips.get(i), start + 14, 75, 15, true, active ? DARK : hot == i ? PAPER : 0xffc5cde0);
+      start += w + 6;
+    }
   }
 
   private int maxScroll() {
@@ -1236,8 +1561,8 @@ final class Panel extends Screen {
         row(
             "Удар",
             Visuals.SWINGS[cfg.swing],
-            "Анимация взмаха от первого лица",
-            d -> cfg.swing = cycle(cfg.swing, d, 0, 4));
+            "12 взмахов и пример без атаки",
+            d -> cfg.swing = cycle(cfg.swing, d, 0, HandPose.STYLES.length - 1));
       }
       case 9 -> {
         row(
@@ -1322,17 +1647,9 @@ final class Panel extends Screen {
         link("Вернуться к сканеру", "Настройки применяются сразу", () -> tab(4));
       }
     }
-    if (tab == 16) {
-      toggle("Нимб в F5", cfg.halo, "Светящийся обод", () -> cfg.halo = !cfg.halo);
-      toggle("Слои скина", cfg.skin, "Объём одежды", () -> cfg.skin = !cfg.skin);
-    }
     for (var feature : Feature.values()) {
-      if (feature.section != tab
-          && !(tab == 16
-              && switch (feature) {
-                case WINGS, HAT, CAPE, MODEL, ORBIT -> true;
-                default -> false;
-              })) continue;
+      if (feature.section != tab) continue;
+      if (feature == Feature.CLOSET && !searching()) continue;
       if (feature == Feature.CLOSET) link(feature.title, feature.hint, () -> tab(16));
       else if (feature.action())
         link(
@@ -1351,6 +1668,7 @@ final class Panel extends Screen {
 
   private void matches(List<Mark> data, boolean pinned, int count) {
     if (data.isEmpty()) return;
+    dynamic = true;
     int pages = (data.size() + count - 1) / count;
     page = Math.min(page, pages - 1);
     for (int i = page * count; i < Math.min(data.size(), page * count + count); i++) {
@@ -1379,6 +1697,7 @@ final class Panel extends Screen {
           (page + 1) + " / " + pages,
           "Листайте колёсиком мыши",
           d -> page = cycle(page, d, 0, pages - 1));
+    dynamic = false;
   }
 
   private static boolean hit(double x, double y, int x0, int y0, int w, int h) {
@@ -1416,13 +1735,28 @@ final class Panel extends Screen {
   private void activate(int i, int dir) {
     if (i < 0 || i >= rows.size()) return;
     click();
-    rows.get(i).action().accept(dir);
+    Row r = rows.get(i);
+    touch(r);
+    var feature = Feature.BY_KEY.get(r.key);
+    if (feature == Feature.FAST
+        || feature == Feature.SLOTS
+        || feature == Feature.SWAP
+        || feature == Feature.COMMAND) {
+      if (!expanded.equals(r.name)) open(i);
+      flash("Назначьте клавишу и нажмите её в игре");
+      return;
+    }
+    r.action().accept(dir);
     if (!cfg.save()) flash("Ошибка записи настроек");
     update();
   }
 
   @Override
   public boolean mouseClicked(Click click, boolean dbl) {
+    if (Visuals.previewing()) {
+      Visuals.cancelPreview();
+      return true;
+    }
     finishDrag();
     update();
     double x = (click.x() - l) / zoom, y = (click.y() - t) / zoom;
@@ -1436,19 +1770,21 @@ final class Panel extends Screen {
       tab(13);
       return true;
     }
-    if (hit(x, y, 105, 503, 86, 35)) {
-      tab(15);
+    int pick = swatch(x, y);
+    if (pick >= 0 && click.button() == 0) {
+      choosePattern.accept(pick);
+      click();
+      cfg.save();
+      update();
       return true;
     }
-    if (hit(x, y, 14, 503, 176, 35)) {
-      tab(14);
+    int chip = chipAt(x, y);
+    if (chip >= 0) {
+      click();
+      filter(chip);
       return true;
     }
-    if (hit(x, y, 10, 543, 184, 55)) {
-      tab(12);
-      return true;
-    }
-    if (tab == 12 && hit(x, y, 602, 16, 286, 38)) {
+    if (tab == 12 && !typing && !searching() && hit(x, y, 602, 16, 286, 38)) {
       naming = true;
       return true;
     }
@@ -1462,6 +1798,7 @@ final class Panel extends Screen {
           && x >= trackStart - 6
           && x <= trackStart + 102
           && (dragging = opt.range) != null) {
+        slideIndex = oi;
         slide(x);
         return true;
       }
@@ -1486,19 +1823,24 @@ final class Panel extends Screen {
     int next = tabAt(x, y);
     if (next >= 0) {
       click();
-      tab(next);
+      tab(next == 5 ? navigation : next);
       return true;
     }
     int row = rowAt(x, y);
     if (row >= 0 && click.button() <= 1) {
       focus = -1;
-      if (tab != 12
-          && !keyFor(rows.get(row).name).isEmpty()
-          && y >= TOP + STEP * (visual(row) - offset) + 65) {
+      Row item = rows.get(row);
+      double at = y - TOP - STEP * (visual(row) - offset);
+      if ((searching() || tab == 13) && at >= 38 && at < 65) {
+        click();
+        locate(item);
+        return true;
+      }
+      if (!item.key.isEmpty() && y >= TOP + STEP * (visual(row) - offset) + 65) {
         String name = rows.get(row).name;
         if (x - LEFT - row % 2 * COL >= COL - 53) {
           if (!cfg.favorites.add(name)) cfg.favorites.remove(name);
-          if (expanded.equals(name) && tab == 13) fold();
+          if (expanded.equals(name) && tab == 13 && group == 0 && !searching()) fold();
           if (!cfg.save()) flash("Ошибка записи избранного");
           update();
           return true;
@@ -1549,6 +1891,10 @@ final class Panel extends Screen {
 
   @Override
   public boolean keyPressed(KeyInput key) {
+    if (Visuals.previewing()) {
+      Visuals.cancelPreview();
+      return true;
+    }
     if (!binding.isEmpty()) {
       if (key.key() == GLFW_KEY_ESCAPE) binding = "";
       else
@@ -1558,6 +1904,11 @@ final class Panel extends Screen {
                 : net.minecraft.client.util.InputUtil.fromKeyCode(key));
       return true;
     }
+    if (key.key() == GLFW_KEY_F && (key.modifiers() & GLFW_MOD_CONTROL) != 0) {
+      naming = false;
+      beginSearch();
+      return true;
+    }
     if (naming) {
       if (key.key() == GLFW_KEY_ESCAPE) naming = false;
       if (key.key() == GLFW_KEY_ENTER) profile("new");
@@ -1565,9 +1916,13 @@ final class Panel extends Screen {
         draft = draft.substring(0, draft.length() - 1);
       return true;
     }
-    if (key.key() == GLFW_KEY_F && (key.modifiers() & GLFW_MOD_CONTROL) != 0) {
-      if (tab == 12) tab(0);
-      beginSearch();
+
+    if (key.key() == GLFW_KEY_V && typing && (key.modifiers() & GLFW_MOD_CONTROL) != 0) {
+      query = client.keyboard.getClipboard().strip().lines().findFirst().orElse("");
+      if (query.length() > 48) query = query.substring(0, 48);
+      offset = 0;
+      focus = -1;
+      update();
       return true;
     }
     if (key.key() == GLFW_KEY_ESCAPE && (naming || typing || !query.isEmpty())) {
@@ -1599,12 +1954,17 @@ final class Panel extends Screen {
         if (tab == 11) tab(4);
         else close();
       }
-      case GLFW_KEY_TAB ->
-          tab(
-              Logic.adjacent(
-                  NAV, tab == 11 ? 4 : tab, (key.modifiers() & GLFW_MOD_SHIFT) != 0 ? -1 : 1));
+      case GLFW_KEY_TAB -> {
+        int dir = (key.modifiers() & GLFW_MOD_SHIFT) != 0 ? -1 : 1;
+        if (!chips.isEmpty() && (key.modifiers() & GLFW_MOD_CONTROL) != 0)
+          filter(Math.floorMod(chipSelected() + dir, chips.size()));
+        else {
+          int next = Logic.adjacent(NAV, Catalog.parent(tab), dir);
+          tab(next == 5 ? navigation : next);
+        }
+      }
       case GLFW_KEY_RIGHT -> {
-        if (focus >= 0 && !keyFor(rows.get(focus).name).isEmpty()) open(focus);
+        if (focus >= 0 && !rows.get(focus).key.isEmpty()) open(focus);
         else activate(focus, 1);
       }
       case GLFW_KEY_UP -> focus = focus <= 0 ? rows.size() - 1 : focus - 1;
@@ -1630,7 +1990,14 @@ final class Panel extends Screen {
     int w = COL - 14, right = x + w - 18;
     if (i == expandedIndex)
       Face.round(g, x - 1, y - 1, w + 2, 101, 16, GlowMesh.alpha(ACCENT, .65));
-    Face.round(g, x, y, w, 99, 15, hot ? 0xff282f44 : SHADE);
+    float highlight = smooth(highlights.getOrDefault(item.name, 0f), hot ? 1f : 0f);
+    highlights.put(item.name, highlight);
+    Face.round(g, x, y, w, 99, 15, SHADE);
+    if (highlight > .015f) {
+      Face.round(g, x, y, w, 99, 15, GlowMesh.alpha(ACCENT, .075 * highlight));
+      int size = Math.round(36 * highlight);
+      Face.round(g, x + 3, y + 48 - size / 2, 3, size, 1, GlowMesh.alpha(ACCENT, .86 * highlight));
+    }
     int span = 46;
     if (item.toggle != null) {
       boolean on = item.toggle;
@@ -1638,7 +2005,7 @@ final class Panel extends Screen {
       Face.round(g, right - 44, y + 20, 44, 24, 12, on ? ACCENT : 0xff34343b);
       float goal = on ? 1 : 0;
       float anim = toggles.getOrDefault(item.name, goal);
-      anim = cfg.animations ? anim + (goal - anim) * (.075f + cfg.menuSpeed * .045f) : goal;
+      anim = smooth(anim, goal);
       toggles.put(item.name, anim);
       Face.round(
           g, right - 41 + Math.round(anim * 20), y + 23, 18, 18, 9, on ? 0xffffffff : 0xff98989f);
@@ -1652,13 +2019,20 @@ final class Panel extends Screen {
       label(g, v, right - span + 10, y + 23, 15, true, ACCENT);
     }
     label(g, Face.clip(item.name, w - 46 - span, 18, true), x + 18, y + 21, 18, true, PAPER);
-    if (tab != 12 && !keyFor(item.name).isEmpty()) {
-      label(g, Face.clip(item.hint, w - 36, 14, false), x + 18, y + 44, 14, false, MUTED);
+    boolean route = searching() || tab == 13;
+    if (route) {
+      Face.icon(g, 13, x + 15, y + 41, 19, ACCENT);
+      String where = item.place.name().isEmpty() ? TABS[item.place.section()] : item.place.label();
+      label(g, Face.clip(where, w - 57, 14, true), x + 39, y + 43, 14, true, hot ? PAPER : ACCENT);
+    }
+    if (!item.key.isEmpty()) {
+      if (!route)
+        label(g, Face.clip(item.hint, w - 36, 14, false), x + 18, y + 44, 14, false, MUTED);
       Face.round(g, x + 12, y + 67, w - 24, 26, 8, 0x0effffff);
       Face.icon(g, 6, x + 18, y + 70, 19, ACCENT);
       label(g, i == expandedIndex ? "Свернуть" : "Настройки", x + 44, y + 71, 14, true, ACCENT);
       star(g, right - 16, y + 73, cfg.favorites.contains(item.name));
-      var k = keys.get(keyFor(item.name));
+      var k = keys.get(item.key);
       String value =
           k.isUnbound()
               ? "Бинд  ·  —"
@@ -1671,6 +2045,10 @@ final class Panel extends Screen {
           14,
           true,
           MUTED);
+      return;
+    }
+    if (route) {
+      label(g, Face.clip(item.hint, w - 36, 14, false), x + 18, y + 68, 14, false, MUTED);
       return;
     }
     String desc = item.hint;
@@ -1693,10 +2071,20 @@ final class Panel extends Screen {
     label(g, first, x + 18, y + 54, 15, false, MUTED);
   }
 
+  private boolean handDrag() {
+    return dragging != null
+        && (expanded.equals("Правая рука")
+            || expanded.equals("Левая рука")
+            || expanded.equals("Удар"));
+  }
+
   @Override
   public void render(DrawContext g, int mx, int my, float dt) {
     update();
     ACCENT = cfg.accent();
+    long now = System.nanoTime();
+    elapsed = (now - lastFrame) * 1.e-9;
+    lastFrame = now;
     double x = (mx - l) / zoom, y = (my - t) / zoom;
     int hover = rowAt(x, y);
     if (hover < 0) hover = focus;
@@ -1709,14 +2097,38 @@ final class Panel extends Screen {
             : 0;
     m.translate(l, t);
     m.scale(zoom);
+    if (Visuals.previewing() || handDrag() && slideIndex < controls.size()) {
+      if (Visuals.previewing()) {
+        Face.round(g, 272, 18, 420, 48, 14, 0xe6101726);
+        label(
+            g,
+            Visuals.SWINGS[cfg.swing] + "   •   Нажмите для возврата",
+            299,
+            30,
+            18,
+            true,
+            ACCENT);
+      } else {
+        Option o = controls.get(slideIndex);
+        int start = trackStart - 151, yy = optionY() + 6 + optionOffset(slideIndex);
+        Face.round(g, start - 7, yy - 7, 349, 42, 12, 0xf012192b);
+        label(g, o.name, start + 7, yy + 4, 15, true, PAPER);
+        Face.round(g, trackStart, yy + 12, 96, 4, 2, 0xff484f65);
+        int n = Math.round(o.range.fraction() * 96);
+        rect(g, trackStart, yy + 12, n, 4, ACCENT);
+        Face.round(g, trackStart + n - 5, yy + 9, 10, 10, 5, PAPER);
+        label(g, o.value, start + 267, yy + 5, 15, true, ACCENT);
+      }
+      m.popMatrix();
+      return;
+    }
     Face.round(g, -7, -3, W + 14, H + 15, 28, 0x40000000);
     Face.round(g, -2, -2, W + 4, H + 4, 23, 0xff333337);
     Face.round(g, 0, 0, W, H, 21, DARK);
     Face.round(g, 0, 0, SIDE, H, 21, 0xfa121624);
     rect(g, SIDE - 22, 0, 22, H, 0xfa121624);
     rect(g, SIDE, 0, 1, H, 0xff26262a);
-    rect(g, SIDE, 70, W - SIDE, 1, 0xff29292e);
-    for (int j = 0; j < 88; j++) rect(g, LEFT + 8 * j, 69, 8, 2, cfg.tone(j / 88.));
+    drawRail(g, x, y);
     Face.round(g, 19, 14, 43, 38, 12, 0xff272d43);
     m.pushMatrix();
     m.translate(25, 24);
@@ -1724,30 +2136,27 @@ final class Panel extends Screen {
     Ink.logo(g, 0, 0, ACCENT);
     m.popMatrix();
     label(g, "Visuals", 72, 17, 24, true, PAPER);
-    label(g, "ЭКРАН", 24, 65, 13, true, SUB);
-    label(g, "ВИЗУАЛ", 24, 187, 13, true, SUB);
-    label(g, "ИНСТРУМЕНТЫ", 24, 341, 13, true, SUB);
+    label(g, "ИНТЕРФЕЙС", 24, 65, 13, true, SUB);
+    label(g, "ИГРА", 24, 187, 13, true, SUB);
+    label(g, "ВИЗУАЛ", 24, 341, 13, true, SUB);
+    rect(g, 20, 496, 164, 1, 0xff30384c);
+    for (int j = 0; j < 20; j++) rect(g, 22 + j * 8, 589, 8, 2, cfg.tone(j / 20.));
     for (int j = 0; j < NAV.length; j++) {
       int i = NAV[j], yy = navY(j);
-      boolean sel = query.isBlank() && (tab == 11 ? 4 : tab) == i;
+      boolean sel = query.isBlank() && Catalog.parent(tab) == i;
       if (sel || tabAt(x, y) == i)
         Face.round(g, 14, yy, 176, 31, 10, sel ? 0x32000000 | (ACCENT & 0xffffff) : 0xff262939);
-      if (sel) Face.round(g, 14, yy + 7, 3, 19, 1, ACCENT);
+      if (sel) {
+        indicator = indicator < 0 ? yy : smooth(indicator, yy);
+        Face.round(g, 14, Math.round(indicator) + 7, 3, 19, 1, ACCENT);
+      }
       int c = sel ? ACCENT : 0xffc7cede;
-      Face.icon(g, i, 29, yy + 6, 21, c);
-      label(g, TABS[i], 63, yy + 6, 16, true, c);
+      Face.icon(g, ICONS[j], 26, yy + 5, 21, c);
+      label(g, TABS[i], 54, yy + 6, 16, true, c);
     }
-    Face.round(g, 14, 503, 86, 34, 10, tab == 14 ? ACCENT : 0xff252b3e);
-    label(g, "Раскладки", 21, 512, 13, true, tab == 14 ? DARK : PAPER);
-    Face.round(g, 104, 503, 86, 34, 10, tab == 15 ? ACCENT : 0xff252b3e);
-    label(g, "Инвентарь", 111, 512, 13, true, tab == 15 ? DARK : PAPER);
     Face.round(g, 477, 16, 112, 38, 12, tab == 13 ? 0xff343b50 : 0xff222738);
     star(g, 486, 28, true);
     label(g, "Избранное", 505, 26, 14, true, tab == 13 ? ACCENT : PAPER);
-    rect(g, 20, 540, 164, 1, 0xff303038);
-    Face.round(g, 15, 552, 174, 38, 10, tab == 12 ? ACCENT : 0xff252630);
-    Face.icon(g, 14, 29, 559, 23, tab == 12 ? DARK : ACCENT);
-    label(g, "Конфиги", 63, 561, 16, true, tab == 12 ? DARK : PAPER);
     label(g, query.isBlank() ? TABS[tab] : "Поиск  ·  " + rows.size(), LEFT, 21, 23, true, PAPER);
     if (tab == 1 && query.isBlank()) {
       Face.round(g, 408, 11, 58, 48, 12, 0xff24252c);
@@ -1766,9 +2175,9 @@ final class Panel extends Screen {
         g,
         naming
             ? (q.isEmpty() ? "Имя и Enter" : q + "|")
-            : tab == 12
+            : tab == 12 && !typing && !searching()
                 ? "+ Новый конфиг"
-                : typing ? q + "|" : q.isEmpty() ? "Поиск по настройкам" : q,
+                : typing ? q + "|" : q.isEmpty() ? "Поиск    Ctrl + F" : q,
         646,
         25,
         16,
@@ -1777,10 +2186,13 @@ final class Panel extends Screen {
     if (!query.isEmpty()) Face.icon(g, 12, 855, 24, 21, SUB);
     Face.icon(g, 12, 911, 20, 30, closeAt(x, y) ? ACCENT : MUTED);
     m.pushMatrix();
-    m.translate(0, 9 * intro * intro);
+    m.translate(0, 5 * intro * intro);
     for (int i = 0; i < rows.size(); i++) {
       int line = visual(i) - offset;
-      if (line >= 0 && line < 4) card(g, i, LEFT + COL * (i % 2), TOP + STEP * line, hover == i);
+      if (line >= 0 && line < 4) {
+        int delay = Math.round((line * 1.6f + (i % 2) * 2) * intro * intro);
+        card(g, i, LEFT + COL * (i % 2) + delay, TOP + STEP * line, hover == i);
+      }
     }
     drawOptions(g, x, y);
     m.popMatrix();
@@ -1788,30 +2200,39 @@ final class Panel extends Screen {
       label(
           g,
           tab == 13 && query.isBlank()
-              ? "Нажмите ромб рядом с биндом, чтобы добавить модуль"
-              : "Ничего не найдено",
+              ? switch (group) {
+                case 1 -> "Нет включённых переключателей";
+                case 2 -> "Назначьте клавишу в настройках модуля";
+                case 3 -> "Здесь появятся последние открытые модули";
+                default -> "Нажмите ромб рядом с биндом, чтобы добавить модуль";
+              }
+              : "Ничего не найдено. Попробуйте «прицел» или «zoom»",
           LEFT,
           TOP + 18,
           18,
           true,
           MUTED);
     if (maxScroll() > 0) {
-      int th = 436 * 4 / (maxScroll() + 4);
-      Face.round(g, 949, TOP, 4, 436, 2, 0xff303035);
-      Face.round(g, 949, TOP + (436 - th) * offset / maxScroll(), 4, th, 2, ACCENT);
+      int th = Math.max(19, 418 * 4 / (maxScroll() + 4));
+      Face.round(g, 949, TOP, 4, 418, 2, 0xff303035);
+      Face.round(g, 949, TOP + (418 - th) * offset / maxScroll(), 4, th, 2, ACCENT);
     }
     rect(g, LEFT, 540, 704, 1, 0xff303036);
+    if (paletteVisible()) {
+      drawPalette(g, x, y);
+      m.popMatrix();
+      return;
+    }
     boolean alert = query.isBlank() && (tab == 2 || tab == 4 || tab == 11);
     String info =
         alert
             ? "На FunTime эта сборка запрещена"
             : tab == 5
                 ? "ЛКМ выбрать    •    ПКМ удалить"
-                : "Настройки под модулем    •    Поиск по параметрам Ctrl + F";
+                : "Tab   Разделы       Ctrl + Tab   Подгруппы       Ctrl + F   Поиск";
     if (hover >= 0 && hover < rows.size() && !alert) {
       info = rows.get(hover).hint;
-      if (tab != 12
-          && !keyFor(rows.get(hover).name).isEmpty()
+      if (!rows.get(hover).key.isEmpty()
           && x - LEFT - hover % 2 * COL >= COL - 53
           && y >= TOP + STEP * (visual(hover) - offset) + 65)
         info =
@@ -1824,7 +2245,7 @@ final class Panel extends Screen {
     boolean flash = System.nanoTime() < until;
     if (flash) info = notification;
     label(g, Face.clip(info, 590, 14, false), LEFT, 562, 14, false, flash || alert ? WARN : MUTED);
-    label(g, "ZL   /   1.5", 856, 561, 14, true, SUB);
+    label(g, "ZL   /   1.6", 856, 561, 14, true, SUB);
     m.popMatrix();
   }
 }

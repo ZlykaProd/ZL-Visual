@@ -110,6 +110,20 @@ final class Config {
   int crossTint = -1, palette = 0, glow = 7, length = 16, ringSize = 15, waveSpeed = 4;
   int sky, light, strength = 6, stars, density = 2;
   boolean sounds = true;
+  int flapSpeed = 5, haloSpeed = 5, textureSpeed = 5;
+  int haloPattern = 2,
+      ringsPattern = 1,
+      trailPattern = 1,
+      focusPattern = 3,
+      wingsPattern = 1,
+      stepsPattern = 0,
+      jumpPattern = 3,
+      sparksPattern = 1,
+      orbitPattern = 2,
+      killPattern = 1,
+      outlinePattern = 5;
+  boolean steadyGrip = true;
+  int swingTempo = 5, swingLift = 5;
   int rightX, rightY, rightZ, leftX, leftY, leftZ, swing = 1, power = 6;
   java.util.Map<String, Tile> layout = new java.util.HashMap<>();
 
@@ -232,6 +246,20 @@ final class Config {
   }
 
   void validate() {
+    flapSpeed = Math.clamp(flapSpeed, 0, 10);
+    textureSpeed = Math.clamp(textureSpeed, 0, 10);
+    haloSpeed = Math.clamp(haloSpeed, 0, 10);
+    haloPattern = Math.clamp(haloPattern, 0, 4);
+    ringsPattern = Math.clamp(ringsPattern, 0, 4);
+    trailPattern = Math.clamp(trailPattern, 0, 4);
+    focusPattern = Math.clamp(focusPattern, 0, 4);
+    wingsPattern = Math.clamp(wingsPattern, 0, 4);
+    stepsPattern = Math.clamp(stepsPattern, 0, 4);
+    jumpPattern = Math.clamp(jumpPattern, 0, 4);
+    sparksPattern = Math.clamp(sparksPattern, 0, 4);
+    orbitPattern = Math.clamp(orbitPattern, 0, 4);
+    killPattern = Math.clamp(killPattern, 0, 4);
+    outlinePattern = Math.clamp(outlinePattern, 0, 5);
     if (pieces == null || pieces.length != PARTS.length) pieces = new Transform[PARTS.length];
     for (int i = 0; i < pieces.length; i++) {
       if (pieces[i] == null) pieces[i] = new Transform();
@@ -369,15 +397,17 @@ final class Config {
     strength = Math.clamp(strength, 1, 10);
     stars = Math.clamp(stars, 0, 10);
     density = Math.clamp(density, 1, 5);
-    swing = Math.clamp(swing, 0, 4);
+    swing = Math.clamp(swing, 0, HandPose.STYLES.length - 1);
+    swingLift = Math.clamp(swingLift, 0, 10);
+    swingTempo = Math.clamp(swingTempo, 1, 10);
     power = Math.clamp(power, 1, 10);
     waveSpeed = Math.clamp(waveSpeed, 1, 10);
-    rightX = Math.clamp(rightX, -10, 10);
-    rightY = Math.clamp(rightY, -10, 10);
-    rightZ = Math.clamp(rightZ, -10, 10);
-    leftX = Math.clamp(leftX, -10, 10);
-    leftY = Math.clamp(leftY, -10, 10);
-    leftZ = Math.clamp(leftZ, -10, 10);
+    rightX = Math.clamp(rightX, -40, 40);
+    rightY = Math.clamp(rightY, -30, 30);
+    rightZ = Math.clamp(rightZ, -80, 18);
+    leftX = Math.clamp(leftX, -40, 40);
+    leftY = Math.clamp(leftY, -30, 30);
+    leftZ = Math.clamp(leftZ, -80, 18);
   }
 
   boolean save() {
