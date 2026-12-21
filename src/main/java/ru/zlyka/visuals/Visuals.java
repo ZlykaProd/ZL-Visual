@@ -12,6 +12,16 @@ import net.minecraft.util.math.RotationAxis;
 import net.minecraft.world.dimension.DimensionType;
 
 public final class Visuals {
+  private static final Motion selection = new Motion(),
+      health = new Motion(),
+      hunger = new Motion();
+
+  static void reset() {
+    selection.reset();
+    health.reset();
+    hunger.reset();
+  }
+
   public static boolean replacesEffects() {
     var c = net.minecraft.client.MinecraftClient.getInstance();
     return cfg != null
@@ -27,11 +37,12 @@ public final class Visuals {
   }
 
   public static void gauge(DrawContext g, int x, int y, boolean hp, int amount, int max) {
-    int tint = hp ? RED : WARN;
+    int tint = hp ? RED : 0xffffce77;
+    float progress = (hp ? health : hunger).follow(amount / (float) max, 15);
     box(g, x, y, 81, 10, GLASS);
     if (hp) glyph(g, x + 3, y + 1, tint, 54, 127, 127, 127, 62, 28, 8);
     else glyph(g, x + 3, y + 1, tint, 14, 31, 31, 30, 8, 48, 80);
-    bar(g, x + 13, y + 3, 51, 4, amount / (float) max, tint);
+    bar(g, x + 13, y + 3, 51, 4, progress, tint);
     for (int i = 1; i < 10; i++) rect(g, x + 13 + 5 * i, y + 3, 1, 4, 0x55202432);
     end(g, "" + amount, x + 79, y + 1, PAPER);
   }
@@ -49,8 +60,59 @@ public final class Visuals {
     return result;
   }
 
+  private static final int[][] BIOMES = {
+    {0x9add69, 0x83dbc7, 0xf6b9d1},
+    {0x79c33c, 0x238dde, 0x579b30},
+    {0xd7a24a, 0x49859b, 0xdb6822},
+    {0xe3f6ff, 0x7dc7f8, 0xc0e1ee}
+  };
+  private static volatile int landscape = -1;
+
+  static void season(net.minecraft.client.MinecraftClient c) {
+    int selected = Feature.SEASON.on() ? cfg.season : -1;
+    if (landscape == selected || c.currentScreen != null) return;
+    landscape = selected;
+    c.worldRenderer.reload();
+  }
+
+  public static int biome(int original, net.minecraft.world.biome.ColorResolver resolver) {
+    int style = landscape;
+    if (style < 0) return original;
+    int index =
+        resolver == net.minecraft.client.color.world.BiomeColors.GRASS_COLOR
+            ? 0
+            : resolver == net.minecraft.client.color.world.BiomeColors.WATER_COLOR
+                ? 1
+                : (resolver == net.minecraft.client.color.world.BiomeColors.FOLIAGE_COLOR
+                        || resolver
+                            == net.minecraft.client.color.world.BiomeColors.DRY_FOLIAGE_COLOR)
+                    ? 2
+                    : -1;
+    if (index < 0) return original;
+    int tone = BIOMES[style][index];
+    return (original & 0xff000000) | (((original & 0xfefefe) + (tone & 0xfefefe)) >> 1);
+  }
+
+  public static int clouds(int original) {
+    return cfg == null || cfg.cloudHue == 0
+        ? original
+        : mix(original, Config.COLORS[cfg.cloudHue - 1]);
+  }
+
   public static void sky(SkyRenderState state) {
     if (cfg == null || state.skybox != DimensionType.Skybox.OVERWORLD) return;
+    if (cfg.ambient && cfg.worldTime != 0) {
+      float a = (cfg.worldTime - 2) * (float) Math.PI * .5f;
+      state.sunAngle = state.moonAngle = state.starAngle = a;
+      state.skyColor = new int[] {0, 0xffca7497, 0xff69b1ff, 0xffe0794a, 0xff0a1234}[cfg.worldTime];
+      state.starBrightness = cfg.worldTime == 4 ? 1 : 0;
+    }
+    if (cfg.ambient && cfg.weather != 0) state.rainGradient = cfg.weather == 1 ? 0 : .65f;
+    if (Feature.SEASON.on())
+      state.skyColor =
+          mix(
+              state.skyColor,
+              new int[] {0xffa4dfec, 0xff69b8ff, 0xffefad73, 0xffc7e9ff}[cfg.season]);
     if (cfg.sky != 0) state.skyColor = mix(state.skyColor, SKY[cfg.sky]);
     if (cfg.stars > 0) state.starBrightness = cfg.stars * .1f;
   }
@@ -62,6 +124,15 @@ public final class Visuals {
   public static void hands(MatrixStack m, Arm arm) {
     if (cfg == null) return;
     boolean r = arm == Arm.RIGHT;
+    if (!(r ? Feature.HAND_R : Feature.HAND_L).on()) return;
+    float scale = (r ? cfg.rightScale : cfg.leftScale) * .01f;
+    m.scale(scale, scale, scale);
+    m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(r ? cfg.swingR : cfg.swingL));
+    if (Feature.HANDS.on()) {
+      double t = System.nanoTime() / 4.1e8;
+      m.translate(0, (float) Math.sin(t) * .004f * cfg.armSway, 0);
+      m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) Math.cos(t) * cfg.armSway * .34f));
+    }
     m.translate(
         (r ? cfg.rightX : cfg.leftX) * .022f,
         (r ? cfg.rightY : cfg.leftY) * .022f,
@@ -100,19 +171,24 @@ public final class Visuals {
     if (cfg == null || !cfg.styled) return false;
     switch (id.getPath()) {
       case "hud/hotbar" -> {
-        box(g, x - 2, y - 1, w + 4, h + 1, 0xd70c0c10);
+        box(g, x - 2, y - 1, w + 4, h + 1, GLASS);
         for (int i = 0; i < 9; i++) {
           int dx = x + 2 + i * 20;
           box(g, dx, y + 1, 18, 19, 0xbf222329);
-          rect(g, dx, y + 20, 18, 1, cfg.tone(i * .048) & 0x69ffffff);
+          if (cfg.hotbarNumbers) Face.print(g, "" + (i + 1), dx + 1, y + 1, 7, true, 0xb0ffffff);
         }
       }
       case "hud/hotbar_selection" -> {
+        var player = net.minecraft.client.MinecraftClient.getInstance().player;
+        if (player != null) {
+          int slot = player.getInventory().getSelectedSlot();
+          x += Math.round((selection.follow(slot, 22) - slot) * 20);
+        }
         int a = cfg.accent();
         box(g, x + 1, y, 22, 23, a);
         box(g, x + 2, y + 1, 20, 21, 0xff1a1b22);
         box(g, x + 2, y + 1, 20, 21, (a & 0xffffff) | 0x48000000);
-        rect(g, x + 7, y, 10, 2, 0xfff6ffff);
+        spectrum(g, x + 5, y, 14, 2, .04);
       }
       case "hud/hotbar_offhand_left", "hud/hotbar_offhand_right" -> {
         box(g, x + 1, y + 1, w - 2, h - 2, GLASS);

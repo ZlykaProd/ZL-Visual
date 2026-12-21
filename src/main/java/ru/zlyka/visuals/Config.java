@@ -8,6 +8,50 @@ import java.util.List;
 import net.fabricmc.loader.api.FabricLoader;
 
 final class Config {
+  int fadeTime = 12;
+  int timerSeconds = 30;
+  String draft = "/help";
+  int clipSeconds = 60;
+  int orbitDistance = 4, hitColor = 0, bodyMotion = 5;
+  int outlineAlpha = 95,
+      outlineColor = 0,
+      swapA = 1,
+      swapB = 2,
+      fastSlot = 3,
+      lockSlot = 1,
+      saveLimit = 4,
+      zoomFactor = 3,
+      aspect = 100,
+      worldTime = 0,
+      weather = 0,
+      season = 0,
+      hatTheme = 0,
+      hatSize = 7,
+      hitTheme = 0,
+      hitboxTheme = 0,
+      regionSize = 0,
+      swingR = 0,
+      swingL = 0,
+      repeatDelay = 4,
+      hudRadius = 7,
+      model = 0,
+      barMode = 0,
+      scoreScale = 85,
+      zoomSpeed = 5,
+      pose = 0,
+      armSway = 4,
+      hitboxRange = 18,
+      guardTime = 15,
+      dummyDelay = 2,
+      cloudHue = 0,
+      sparkLife = 14,
+      tntRange = 24;
+  boolean playersOnly,
+      showTargetPing = true,
+      targetDurability = true,
+      showEffects = true,
+      outlineThrough,
+      showTargetName = true;
   private static final Path FILE =
       FabricLoader.getInstance().getConfigDir().resolve("zlvisuals.json");
   static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
@@ -15,6 +59,31 @@ final class Config {
   static final String[] TINTS = {"Мята", "Индиго", "Янтарь", "Сакура", "Белый"};
   static final int[] GOALS = {30, 45, 60, 90, 120, 144, 165, 240};
   java.util.Set<String> favorites = new java.util.LinkedHashSet<>();
+  java.util.Map<String, Boolean> modules = new java.util.HashMap<>();
+  int skinDepth = 10, eventMinutes = 5, fireY = 20, sprintFood = 7, menuSpeed = 5;
+  boolean onlyOverworld,
+      showSaturation = true,
+      showOwnCooldown = true,
+      showEnemyTimers = true,
+      showBps = true,
+      showCps = true;
+  int outlineMode = 0, outlineSize = 5, outlineSpeed = 4, outlineFill = 18, outlineGlow = 7;
+  int wingsSize = 10, wingsTheme, orbitTheme, stepTheme, sparkTheme, focusTheme;
+  int orbitCount = 3, orbitSpeed = 5, orbitSize = 9, stepLife = 30, sparkCount = 14, sparkSize = 8;
+  int markerSize = 4, hitTime = 9, damageTime = 18, chime = 0, volume = 4, spread = 3, lowHp = 6;
+  int rightScale = 100,
+      leftScale = 100,
+      motionSpeed = 6,
+      noticeTime = 42,
+      toolAlert = 10,
+      expireSec = 10;
+  int hudStyle = 0, nearRange = 32, focusSize = 9, clockMode = 0;
+  boolean showPing = true,
+      showTps = true,
+      mobPortrait = true,
+      showLoadout = true,
+      hideZero = false,
+      hotbarNumbers = false;
   boolean keepIcons, cleanHud = true, damageTrail = true, armorWarning = true;
   int warnPercent = 15, targetTicks = 64;
   boolean hud = true, timers = true, food = true, events = true, markers = true, meter = true;
@@ -44,6 +113,19 @@ final class Config {
   int rightX, rightY, rightZ, leftX, leftY, leftZ, swing = 1, power = 6;
   java.util.Map<String, Tile> layout = new java.util.HashMap<>();
 
+  static final String[] PARTS = {
+    "Портрет", "Имя и пинг", "Здоровье", "Полоса HP", "Снаряжение", "Эффекты"
+  };
+
+  static final class Transform {
+    int x, y, angle, scale = 100;
+  }
+
+  Transform[] pieces =
+      java.util.stream.IntStream.range(0, PARTS.length)
+          .mapToObj(i -> new Transform())
+          .toArray(Transform[]::new);
+
   static final class Tile {
     double x = -1, y = -1;
     int scale = 100;
@@ -53,7 +135,17 @@ final class Config {
   }
 
   Tile tile(String key) {
-    return layout.computeIfAbsent(key, k -> new Tile());
+    return layout.computeIfAbsent(
+        key,
+        k -> {
+          var t = new Tile();
+          t.hidden =
+              switch (k) {
+                case "MEDIA", "NEAR", "SESSION", "PORTAL", "HELD", "BINDS", "COMPASS" -> true;
+                default -> false;
+              };
+          return t;
+        });
   }
 
   void resetCross() {
@@ -140,8 +232,107 @@ final class Config {
   }
 
   void validate() {
+    if (pieces == null || pieces.length != PARTS.length) pieces = new Transform[PARTS.length];
+    for (int i = 0; i < pieces.length; i++) {
+      if (pieces[i] == null) pieces[i] = new Transform();
+      var t = pieces[i];
+      t.angle = Math.clamp(t.angle, -45, 45);
+      t.scale = Math.clamp(t.scale, 50, 150);
+      t.x = Math.clamp(t.x, -60, 60);
+      t.y = Math.clamp(t.y, -30, 30);
+    }
+    outlineAlpha = Math.clamp(outlineAlpha, 5, 100);
+    outlineColor = Math.clamp(outlineColor, 0, 5);
+    swapA = Math.clamp(swapA, 1, 9);
+    swapB = Math.clamp(swapB, 1, 9);
+    fastSlot = Math.clamp(fastSlot, 1, 9);
+    lockSlot = Math.clamp(lockSlot, 1, 9);
+    fadeTime = Math.clamp(fadeTime, 1, 20);
+    timerSeconds = Math.clamp(timerSeconds, 5, 600);
+    if (!Logic.isDraft(draft)) draft = "/help";
+    clipSeconds = Math.clamp(clipSeconds, 10, 180);
+    orbitDistance = Math.clamp(orbitDistance, 1, 7);
+    hitColor = Math.clamp(hitColor, 0, 7);
+    bodyMotion = Math.clamp(bodyMotion, 1, 10);
+    saveLimit = Math.clamp(saveLimit, 1, 60);
+    zoomFactor = Math.clamp(zoomFactor, 2, 12);
+    aspect = Math.clamp(aspect, 65, 155);
+    worldTime = Math.clamp(worldTime, 0, 4);
+    weather = Math.clamp(weather, 0, 3);
+    season = Math.clamp(season, 0, 3);
+    hatTheme = Math.clamp(hatTheme, 0, 7);
+    hatSize = Math.clamp(hatSize, 4, 12);
+    hitTheme = Math.clamp(hitTheme, 0, 7);
+    hitboxTheme = Math.clamp(hitboxTheme, 0, 7);
+    regionSize = Math.clamp(regionSize, 0, 32);
+    swingR = Math.clamp(swingR, -90, 90);
+    swingL = Math.clamp(swingL, -90, 90);
+    repeatDelay = Math.clamp(repeatDelay, 2, 20);
+    hudRadius = Math.clamp(hudRadius, 0, 10);
+    model = Math.clamp(model, 0, 1);
+    barMode = Math.clamp(barMode, 0, 2);
+    scoreScale = Math.clamp(scoreScale, 60, 120);
+    zoomSpeed = Math.clamp(zoomSpeed, 1, 10);
+    pose = Math.clamp(pose, 0, 2);
+    armSway = Math.clamp(armSway, 1, 10);
+    hitboxRange = Math.clamp(hitboxRange, 3, 48);
+    guardTime = Math.clamp(guardTime, 3, 60);
+    dummyDelay = Math.clamp(dummyDelay, 1, 10);
+    cloudHue = Math.clamp(cloudHue, 0, 5);
+    sparkLife = Math.clamp(sparkLife, 8, 36);
+    tntRange = Math.clamp(tntRange, 5, 64);
+
+    if (modules == null) modules = new java.util.HashMap<>();
+    for (String id : List.of("RECALL", "DUMMY", "FREE", "CLICK", "EXP", "ZOOM")) modules.remove(id);
+    modules.values().removeIf(java.util.Objects::isNull);
+    skinDepth = Math.clamp(skinDepth, 1, 18);
+    eventMinutes = Math.clamp(eventMinutes, 1, 30);
+    fireY = Math.clamp(fireY, 12, 65);
+    sprintFood = Math.clamp(sprintFood, 7, 20);
+    menuSpeed = Math.clamp(menuSpeed, 1, 10);
+    outlineMode = Math.clamp(outlineMode, 0, 4);
+    outlineSize = Math.clamp(outlineSize, 1, 10);
+    outlineGlow = Math.clamp(outlineGlow, 1, 10);
+    orbitSpeed = Math.clamp(orbitSpeed, 1, 10);
+    sparkSize = Math.clamp(sparkSize, 1, 10);
+    volume = Math.clamp(volume, 1, 10);
+    motionSpeed = Math.clamp(motionSpeed, 1, 10);
+    outlineSpeed = Math.clamp(outlineSpeed, 0, 10);
+    outlineFill = Math.clamp(outlineFill, 0, 60);
+    wingsSize = Math.clamp(wingsSize, 5, 18);
+    orbitSize = Math.clamp(orbitSize, 5, 18);
+    focusSize = Math.clamp(focusSize, 5, 18);
+    wingsTheme = Math.clamp(wingsTheme, 0, 7);
+    orbitTheme = Math.clamp(orbitTheme, 0, 7);
+    stepTheme = Math.clamp(stepTheme, 0, 7);
+    sparkTheme = Math.clamp(sparkTheme, 0, 7);
+    focusTheme = Math.clamp(focusTheme, 0, 7);
+    orbitCount = Math.clamp(orbitCount, 1, 6);
+    stepLife = Math.clamp(stepLife, 8, 80);
+    sparkCount = Math.clamp(sparkCount, 4, 32);
+    markerSize = Math.clamp(markerSize, 2, 9);
+    hitTime = Math.clamp(hitTime, 4, 20);
+    damageTime = Math.clamp(damageTime, 8, 40);
+    chime = Math.clamp(chime, 0, 2);
+    hudStyle = Math.clamp(hudStyle, 0, 2);
+    clockMode = Math.clamp(clockMode, 0, 2);
+    spread = Math.clamp(spread, 1, 8);
+    lowHp = Math.clamp(lowHp, 2, 16);
+    rightScale = Math.clamp(rightScale, 50, 150);
+    leftScale = Math.clamp(leftScale, 50, 150);
+    noticeTime = Math.clamp(noticeTime, 16, 100);
+    toolAlert = Math.clamp(toolAlert, 1, 50);
+    expireSec = Math.clamp(expireSec, 3, 30);
+    nearRange = Math.clamp(nearRange, 8, 64);
+
     if (favorites == null) favorites = new java.util.LinkedHashSet<>();
     favorites.removeIf(x -> x == null || x.length() > 80);
+    if (favorites.remove("Форма")) favorites.add("Прицел");
+    if (favorites.remove("Тема эффектов")) favorites.add("Тема");
+    if (favorites.remove("Навигация")) favorites.add("Показывать метку");
+    if (favorites.remove("Переливание")) favorites.add("Тема");
+    if (favorites.remove("Стыковка")) favorites.add("Редактор HUD");
+    if (favorites.remove("Звуки атмосферы")) favorites.add("Атмосфера");
     warnPercent = Math.clamp(warnPercent, 5, 50);
     targetTicks = Math.clamp(targetTicks, 10, 160);
     trailGlow = Math.clamp(trailGlow, 1, 10);

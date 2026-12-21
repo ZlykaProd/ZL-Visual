@@ -48,6 +48,7 @@ final class Profiles {
       throw new FileAlreadyExistsException(name);
     Config copy = Config.parse(Config.JSON.toJson(cfg));
     copy.original = null;
+    copy.draft = "/help";
     copy.pins.clear();
     Map<String, String> binds = new TreeMap<>();
     keys.forEach((id, k) -> binds.put(id, k.getBoundKeyTranslationKey()));
@@ -80,6 +81,7 @@ final class Profiles {
       throw new IOException();
     Config next = Config.parse(Config.JSON.toJson(data.settings));
     next.original = cfg.original;
+    next.draft = cfg.draft;
     next.pins = cfg.pins;
     Map<KeyBinding, InputUtil.Key> mapped = new HashMap<>();
     for (var e : keys.entrySet()) {

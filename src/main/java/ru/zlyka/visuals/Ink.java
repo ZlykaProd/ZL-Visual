@@ -38,9 +38,41 @@ final class Ink {
 
   static void box(DrawContext g, int x, int y, int w, int h, int color) {
     if (color == GLASS) {
-      Face.round(g, x - 1, y + 1, w + 2, h + 1, 6, 0x26000000);
-      Face.round(g, x, y, w, h, 6, ((opacity * 255 / 100) << 24) | 0x0a0e1e);
+      var cfg = ZL.cfg;
+      int style = cfg.hudStyle;
+      int r = Math.min(style == 1 ? Math.min(3, cfg.hudRadius) : cfg.hudRadius, h / 3);
+      boolean panel = w >= 50 && h >= 18;
+      int accent = cfg.accent();
+      if (panel && style != 1) {
+        Face.round(g, x - 1, y + 1, w + 2, h + 1, r + 1, 0x31030815);
+        Face.round(
+            g, x - 1, y - 1, w + 2, h + 2, r + 1, GlowMesh.alpha(accent, style == 0 ? .22 : .36));
+      }
+      int tint = style == 1 ? 0x101116 : style == 2 ? 0x182338 : 0x090d1b;
+      Face.round(g, x, y, w, h, r, ((opacity * (style == 2 ? 157 : 255) / 100) << 24) | tint);
+      if (panel && style == 0) {
+        Face.round(
+            g,
+            x + 2,
+            y + 2,
+            w - 4,
+            Math.min(h - 4, 14),
+            Math.max(1, r - 2),
+            GlowMesh.alpha(accent, .06));
+        rect(g, x + r, y, Math.min(w - 2 * r, 24), 1, GlowMesh.alpha(accent, .49));
+      }
     } else Face.round(g, x, y, w, h, 3, color);
+  }
+
+  static void spectrum(DrawContext g, int x, int y, int length, int height, double phase) {
+    for (int u = 0; u < length; u += 3)
+      rect(
+          g,
+          x + u,
+          y,
+          Math.min(3, length - u),
+          height,
+          ZL.cfg.tone(phase + .23 * u / Math.max(1, length)));
   }
 
   static void text(DrawContext g, String s, int x, int y, int color) {

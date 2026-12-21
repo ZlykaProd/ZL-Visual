@@ -7,6 +7,18 @@ import ru.zlyka.visuals.Visuals;
 
 @Mixin(LightmapTextureManager.class)
 abstract class LightMixin {
+  @Redirect(
+      method = "update",
+      at =
+          @At(
+              value = "INVOKE",
+              target = "Ljava/lang/Double;floatValue()F",
+              ordinal = 1,
+              remap = false))
+  private float zl$gamma(Double value) {
+    return ru.zlyka.visuals.Views.gamma(value);
+  }
+
   @ModifyArg(
       method = "update",
       at =

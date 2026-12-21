@@ -19,7 +19,9 @@ final class Aura {
   private static boolean grounded;
 
   static void register() {
+    WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register(BlockGlow::draw);
     WorldRenderEvents.BEFORE_TRANSLUCENT.register(Aura::draw);
+    WorldRenderEvents.BEFORE_TRANSLUCENT.register(Effects::draw);
   }
 
   static void reset() {

@@ -15,7 +15,7 @@ abstract class MovementMixin {
     KeyboardInput input = (KeyboardInput) (Object) this;
     PlayerInput keys = input.playerInput;
     // Vanilla has already resolved custom keys, mouse buttons and toggle sneak.
-    boolean assist = ZL.shiftNow();
+    boolean assist = ZL.shiftNow() || ru.zlyka.visuals.Views.edge();
     boolean run = !keys.sneak() && keys.forward() && !keys.backward() && ZL.sprintNow();
     if (!assist && !run) return;
     boolean sneak =

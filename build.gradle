@@ -2,7 +2,7 @@ plugins {
     id 'fabric-loom' version '1.14.10'
 }
 group = 'ru.zlyka'
-version = '1.4.0+mc1.21.11'
+version = '1.5.0+mc1.21.11'
 base { archivesName = 'ZL-Visuals' }
 
 repositories { mavenCentral() }

@@ -14,15 +14,17 @@ abstract class ClothesMixin {
       method = "setAngles(Lnet/minecraft/client/render/entity/state/PlayerEntityRenderState;)V",
       at = @At("TAIL"))
   private void zl$clothes(PlayerEntityRenderState state, CallbackInfo ci) {
+    ru.zlyka.visuals.Views.body((PlayerEntityModel) (Object) this, state);
     if (!ZL.clothes() || state.spectator) return;
+    float depth = ZL.skinDepth();
     PlayerEntityModel m = (PlayerEntityModel) (Object) this;
     // The game restores the original part transforms at the beginning of each pose.
-    m.hat.xScale = m.hat.zScale = 1.032f;
-    m.jacket.xScale = 1.035f;
-    m.jacket.zScale = 1.08f;
-    m.leftSleeve.xScale = m.rightSleeve.xScale = 1.055f;
-    m.leftSleeve.zScale = m.rightSleeve.zScale = 1.055f;
-    m.leftPants.xScale = m.rightPants.xScale = 1.025f;
-    m.leftPants.zScale = m.rightPants.zScale = 1.045f;
+    m.hat.xScale = m.hat.zScale = 1f + .032f * depth;
+    m.jacket.xScale = 1f + .035f * depth;
+    m.jacket.zScale = 1f + .08f * depth;
+    m.leftSleeve.xScale = m.rightSleeve.xScale = 1f + .055f * depth;
+    m.leftSleeve.zScale = m.rightSleeve.zScale = 1f + .055f * depth;
+    m.leftPants.xScale = m.rightPants.xScale = 1f + .025f * depth;
+    m.leftPants.zScale = m.rightPants.zScale = 1f + .045f * depth;
   }
 }

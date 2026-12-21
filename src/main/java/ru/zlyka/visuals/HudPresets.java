@@ -13,7 +13,7 @@ final class HudPresets {
 
   private static Config owner;
   private static Map<String, Config.Tile> backup;
-  private static boolean target, timers, meter, compact;
+  private static boolean target, timers, meter, compact, food;
 
   static void apply(Config c, Style style) {
     var visible =
@@ -29,6 +29,7 @@ final class HudPresets {
     timers = c.timers;
     meter = c.meter;
     compact = c.cleanHud;
+    food = c.food;
     c.layout = new HashMap<>();
     for (var part : LayoutScreen.Part.values()) {
       var tile = c.tile(part.name());
@@ -40,6 +41,7 @@ final class HudPresets {
     }
     c.hud = c.timers = c.meter = style != Style.FILM;
     c.cleanHud = style != Style.FULL;
+    if (style == Style.FULL) c.food = true;
   }
 
   static boolean undo(Config c) {
@@ -49,6 +51,7 @@ final class HudPresets {
     c.timers = timers;
     c.meter = meter;
     c.cleanHud = compact;
+    c.food = food;
     owner = null;
     backup = null;
     return true;

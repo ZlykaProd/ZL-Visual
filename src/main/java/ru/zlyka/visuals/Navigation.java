@@ -32,7 +32,7 @@ final class Navigation {
     var p = Logic.event(text);
     if (p == null) return;
     event = new Mark(ZL.place, "Ивент", p);
-    eventLife = 20 * 300;
+    eventLife = 1200 * cfg.eventMinutes;
   }
 
   Mark goal() {
@@ -64,7 +64,7 @@ final class Navigation {
     active = m;
     event = null;
     cfg.save();
-    ZL.note(m.label() + "   " + m.point().xyz());
+    ZL.note(Views.stream() ? "Метка сохранена" : m.label() + "   " + m.point().xyz());
   }
 
   void delete(Mark m) {

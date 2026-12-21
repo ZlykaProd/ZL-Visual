@@ -38,6 +38,12 @@ public final class Meter {
     time = ticks;
   }
 
+  static int duration(int ticks) {
+    return Feature.TICK.on() && rate > 1 && System.nanoTime() - last < 6000000000L
+        ? (int) Math.round(ticks * 20 / rate)
+        : ticks;
+  }
+
   static String tps() {
     return rate == 0 || System.nanoTime() - last > 6000000000L
         ? "—"

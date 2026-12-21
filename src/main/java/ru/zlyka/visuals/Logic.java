@@ -6,7 +6,38 @@ import java.util.regex.Pattern;
 
 /** Small, game-independent calculations shared by the client and the checks. */
 final class Logic {
+  static boolean isDraft(String command) {
+    return command != null
+        && command.length() > 1
+        && command.length() <= 256
+        && command.startsWith("/")
+        && command
+            .chars()
+            .noneMatch(n -> Character.isISOControl(n) || n == 0xA7 || n == 0x2028 || n == 0x2029);
+  }
+
+  static boolean evictFrame(int used, long age, int seconds) {
+    return used > 48 * 1024 * 1024 || age > seconds * 1000000000L;
+  }
+
   private Logic() {}
+
+  static float approach(float start, float end, double seconds, double speed) {
+    return (float) (end + (start - end) * Math.exp(-Math.max(0, seconds) * speed));
+  }
+
+  static int portalCoord(int position, boolean fromNether) {
+    return fromNether ? Math.clamp(position * 8L, -29999984, 29999984) : Math.floorDiv(position, 8);
+  }
+
+  static int heading(float yaw) {
+    return Math.floorMod(Math.round(yaw) + 180, 360);
+  }
+
+  static String elapsed(long seconds) {
+    return String.format(
+        Locale.ROOT, "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
+  }
 
   static final class MenuMemory {
     record Position(int offset, int page, String expanded) {}

@@ -53,6 +53,15 @@ public final class ZL implements ClientModInitializer {
     cfg = Config.read();
     cfg.validate();
     Aura.register();
+    Helpers.register();
+    net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register(
+        (p, w, hand, entity, hit) -> {
+          if (w.isClient()
+              && p == MinecraftClient.getInstance().player
+              && !p.isSpectator()
+              && entity instanceof net.minecraft.entity.LivingEntity e) Feedback.watch(e);
+          return net.minecraft.util.ActionResult.PASS;
+        });
     ChatLayout.register();
     category = KeyBinding.Category.create(id("main"));
     bind("menu", GLFW.GLFW_KEY_RIGHT_SHIFT);
@@ -89,6 +98,7 @@ public final class ZL implements ClientModInitializer {
           "cross",
           "light"
         }) bind(name, GLFW.GLFW_KEY_UNKNOWN);
+    for (var f : Feature.values()) bind(f.key(), GLFW.GLFW_KEY_UNKNOWN);
     for (var part : LayoutScreen.Part.values()) bind("tile" + part.name(), GLFW.GLFW_KEY_UNKNOWN);
     for (String id :
         new String[] {
@@ -135,7 +145,7 @@ public final class ZL implements ClientModInitializer {
                 Overlay.reticle(g, g.getScaledWindowWidth() / 2, g.getScaledWindowHeight() / 2, c);
             });
     reconnect.register();
-    LOG.info("ZL Visuals 1.4.0 • Fabric 1.21.11");
+    LOG.info("ZL Visuals 1.5.0 • Fabric 1.21.11");
   }
 
   private static void bind(String name, int code) {
@@ -152,6 +162,16 @@ public final class ZL implements ClientModInitializer {
   }
 
   static void stop(MinecraftClient c) {
+    Helpers.timer = Helpers.crouch = 0;
+    cfg.modules.remove("RECALL");
+    Recall.reset();
+    cfg.modules.remove("FREE");
+    Views.restore();
+    cfg.modules.remove("CLICK");
+    cfg.modules.remove("EXP");
+    cfg.modules.remove("SAFE");
+    cfg.modules.remove("AUTO_TOOL");
+    cfg.modules.remove("REFILL");
     cfg.sprint = cfg.eat = cfg.fish = cfg.potion = cfg.shift = cfg.scan = false;
     actions.reset(c);
     survey.clear();
@@ -185,6 +205,7 @@ public final class ZL implements ClientModInitializer {
       }
       world = c.world;
       place = world != null ? worldKey(c) : "";
+      Helpers.reset();
       Aura.reset();
       hud.reset();
       nav.reset();
@@ -194,12 +215,19 @@ public final class ZL implements ClientModInitializer {
     if (c.currentScreen == null) {
       for (var key : keys.entrySet())
         while (key.getValue().wasPressed()) {
+          var feature = Feature.BY_KEY.get(key.getKey());
+          if (feature != null) {
+            feature.toggle();
+            if (feature.action()) continue;
+            cfg.save();
+            note(feature.title + " " + on(feature.on()));
+            continue;
+          }
           if (key.getKey().startsWith("tile")) {
             var part = LayoutScreen.Part.valueOf(key.getKey().substring(4));
-            var tile = part.tile();
-            tile.hidden = !tile.hidden;
+            part.toggle();
             cfg.save();
-            note(part.title + on(!tile.hidden));
+            note(part.title + on(part.enabled()));
             continue;
           }
           switch (key.getKey()) {
@@ -272,7 +300,7 @@ public final class ZL implements ClientModInitializer {
               note("Сканер " + on(cfg.scan));
             }
             case "hud" -> {
-              cfg.hud = !cfg.hud;
+              LayoutScreen.Part.TARGET.toggle();
               cfg.save();
               note("Цель " + on(cfg.hud));
             }
@@ -356,7 +384,7 @@ public final class ZL implements ClientModInitializer {
               note("Навигация " + on(cfg.markers));
             }
             case "food" -> {
-              cfg.food = !cfg.food;
+              LayoutScreen.Part.MEAL.toggle();
               cfg.save();
               note("Подсказки еды " + on(cfg.food));
             }
@@ -395,13 +423,19 @@ public final class ZL implements ClientModInitializer {
     }
     actions.tick(c);
     if (c.isPaused()) return;
+    Recall.tick(c);
+    Views.cameraTick(c);
+    Helpers.tick(c);
+    Feedback.tick(c);
+    Effects.tick(c);
     Aura.tick(c);
     survey.tick(c);
     nav.tick();
     hud.tick(c);
     perf.tick(c);
-    if (cfg.ambient && c.currentScreen == null && ++ambientTick % (7 - cfg.density) == 0)
-      ambient(c);
+    if ((cfg.ambient || Feature.SEASON.on())
+        && c.currentScreen == null
+        && ++ambientTick % (7 - cfg.density) == 0) ambient(c);
   }
 
   private static String on(boolean value) {
@@ -417,7 +451,20 @@ public final class ZL implements ClientModInitializer {
         y = p.getY() + .25 + random.nextDouble() * 3,
         z = p.getZ() + random.nextDouble() * 14 - 7;
     world.addParticleClient(
-        night ? ParticleTypes.FIREFLY : ParticleTypes.CHERRY_LEAVES, x, y, z, 0, .01, 0);
+        Feature.SEASON.on()
+            ? switch (cfg.season) {
+              case 1 -> ParticleTypes.FIREFLY;
+              case 2 -> ParticleTypes.PALE_OAK_LEAVES;
+              case 3 -> ParticleTypes.SNOWFLAKE;
+              default -> ParticleTypes.CHERRY_LEAVES;
+            }
+            : night ? ParticleTypes.FIREFLY : ParticleTypes.CHERRY_LEAVES,
+        x,
+        y,
+        z,
+        0,
+        .01,
+        0);
     if (cfg.sounds && ambientTick % 420 == 0)
       p.playSound(
           night ? SoundEvents.BLOCK_FIREFLY_BUSH_IDLE : SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME,
@@ -429,13 +476,24 @@ public final class ZL implements ClientModInitializer {
     return cfg != null && cfg.noFire;
   }
 
+  public static float skinDepth() {
+    return cfg.skinDepth * .1f;
+  }
+
   public static boolean clothes() {
     return cfg != null && cfg.skin;
   }
 
   public static boolean clearAir() {
-    if (cfg == null || !cfg.noFog) return false;
+    if (cfg == null) return false;
+    if (Feature.LAVA.on()
+        && MinecraftClient.getInstance().gameRenderer.getCamera().getSubmersionType()
+            == CameraSubmersionType.LAVA) return true;
+    if (!cfg.noFog) return false;
     var c = MinecraftClient.getInstance();
+    if (cfg.onlyOverworld
+        && (c.world == null || c.world.getRegistryKey() != net.minecraft.world.World.OVERWORLD))
+      return false;
     if (c.player == null
         || c.player.hasBlindnessEffect()
         || c.player.hasStatusEffect(StatusEffects.DARKNESS)) return false;
@@ -458,13 +516,23 @@ public final class ZL implements ClientModInitializer {
         && c.isWindowFocused()
         && !c.player.hasVehicle()
         && !c.player.isUsingItem()
+        && (c.player.getAbilities().creativeMode
+            || c.player.getHungerManager().getFoodLevel() >= cfg.sprintFood)
         && !c.player.isSpectator();
   }
 
   public static boolean shiftNow() {
     if (cfg == null || !cfg.shift) return false;
     var c = MinecraftClient.getInstance();
-    if (!Actions.shift(c)) return false;
+    boolean afterHit =
+        cfg.pose != 0
+            && Helpers.crouch > 0
+            && c.player != null
+            && c.currentScreen == null
+            && c.isWindowFocused()
+            && !c.player.isSpectator()
+            && !c.player.hasVehicle();
+    if (!afterHit && (cfg.pose == 1 || !Actions.shift(c))) return false;
     c.player.setSprinting(false);
     return true;
   }

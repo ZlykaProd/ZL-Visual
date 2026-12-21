@@ -48,7 +48,7 @@ final class ChatLayout {
     if (y >= h - 16) return null;
     Part result = null;
     for (var p : Part.values())
-      if (!p.tile().hidden
+      if (p.enabled()
           && x >= p.px(w, h)
           && x < p.px(w, h) + p.wide(w, h)
           && y >= p.py(w, h)
@@ -88,7 +88,7 @@ final class ChatLayout {
             r = x + p.wide(w, h),
             b = y + p.high(w, h);
         for (Part q : Part.values()) {
-          if (q.tile().hidden || origin.containsKey(q)) continue;
+          if (!q.enabled() || origin.containsKey(q)) continue;
           int X = q.px(w, h), Y = q.py(w, h), R = X + q.wide(w, h), B = Y + q.high(w, h);
           int ax = near(X - x, R - r), ay = near(Y - y, B - b);
           int ex = near(X - r - 2, R - x + 2), ey = near(Y - b - 2, B - y + 2);
@@ -150,7 +150,7 @@ final class ChatLayout {
     var hover = hit(mx, my);
     hud.paint(g);
     for (var p : Part.values()) {
-      if (p.tile().hidden) continue;
+      if (!p.enabled()) continue;
       int x = p.px(w, h), y = p.py(w, h), pw = p.wide(w, h), ph = p.high(w, h);
       boolean hot = hover == p || origin.containsKey(p) || p == attached;
       g.drawStrokedRectangle(x, y, pw, ph, hot ? cfg.accent() : 0x609898ad);

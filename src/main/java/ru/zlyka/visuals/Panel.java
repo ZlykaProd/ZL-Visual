@@ -18,7 +18,7 @@ import net.minecraft.text.Text;
 final class Panel extends Screen {
   private static final String[] TABS = {
     "Интерфейс",
-    "Прицел",
+    "Бой",
     "Действия",
     "Облик",
     "Сканер",
@@ -31,7 +31,9 @@ final class Panel extends Screen {
     "Фильтры",
     "Конфиги",
     "Избранное",
-    "Раскладки"
+    "Раскладки",
+    "Инвентарь",
+    "Гардероб"
   };
   private static final int[] NAV = {0, 10, 1, 7, 8, 9, 3, 2, 4, 5, 6};
 
@@ -41,7 +43,6 @@ final class Panel extends Screen {
 
   private static final Logic.MenuMemory memory = new Logic.MenuMemory();
   private static String lastProfile = "";
-  private final List<Row> catalog = new ArrayList<>();
 
   private void remember() {
     memory.leave(tab, offset, page, expanded, !query.isEmpty() || typing);
@@ -132,11 +133,12 @@ final class Panel extends Screen {
   private final List<String> profiles = new ArrayList<>();
   private String selected = "", confirm = "", draft = "", expanded = "", binding = "";
   private boolean naming;
+  private int targetPart;
   private int expandedIndex = -1;
   private long opened = System.nanoTime(), changed = opened;
   private final java.util.Map<String, Float> toggles = new java.util.HashMap<>();
 
-  private record Option(String name, String value, IntConsumer change) {}
+  private record Option(String name, String value, IntConsumer change, Slider range) {}
 
   private final List<Option> controls = new ArrayList<>();
 
@@ -222,6 +224,8 @@ final class Panel extends Screen {
   }
 
   private String keyFor(String name) {
+    var feature = Feature.BY_TITLE.get(name);
+    if (feature != null) return feature.key();
     for (var p : LayoutScreen.Part.values())
       if (name.equals(p.title + " HUD")) return "tile" + p.name();
     return switch (name) {
@@ -249,7 +253,7 @@ final class Panel extends Screen {
       case "Шкалы состояния" -> "gauges";
       case "Автоподбор FPS" -> "fps";
       case "Сканер чанков" -> "scan";
-      case "Форма" -> "cross";
+      case "Прицел", "Форма" -> "cross";
       case "Заряд атаки" -> "charge";
       case "Слои скина" -> "skin";
       case "Небо" -> "sky";
@@ -286,20 +290,492 @@ final class Panel extends Screen {
   }
 
   private void option(String n, String value, IntConsumer f) {
-    controls.add(new Option(n, value, f));
+    controls.add(new Option(n, value, f, null));
   }
 
-  private void use(String... names) {
-    for (var n : names)
-      for (var r : catalog)
-        if (r.name.equals(n)) {
-          option(n, r.toggle == null ? r.value : r.toggle ? "Вкл" : "Выкл", r.action);
-          break;
+  private void flag(String name, boolean value, Runnable action) {
+    option(name, value ? "Вкл" : "Выкл", d -> action.run());
+  }
+
+  private void number(String name, int value, int low, int high, IntConsumer change) {
+    number(name, "" + value, value, low, high, change);
+  }
+
+  private void number(String name, String text, int value, int low, int high, IntConsumer change) {
+    controls.add(
+        new Option(
+            name,
+            text,
+            d -> change.accept(Math.clamp(value + d, low, high)),
+            new Slider(value, low, high, change)));
+  }
+
+  private void colors(String label, int value, IntConsumer set) {
+    option(
+        label,
+        value == 0 ? "Как HUD" : Config.THEMES[value - 1],
+        d -> set.accept(cycle(value, d, 0, 7)));
+  }
+
+  private void configure(String k) {
+    controls.clear();
+    var key = keys.get(k);
+    if (key == null) return;
+    option(
+        "Бинд",
+        binding.equals(k)
+            ? "Нажмите клавишу"
+            : key.isUnbound() ? "Назначить" : key.getBoundKeyLocalizedText().getString(),
+        d -> binding = k);
+    if (k.startsWith("tile")) {
+      var t = cfg.tile(k.substring(4));
+      number("Размер", t.scale + " %", t.scale, 60, 150, v -> t.scale = v);
+      number("Непрозрачность", t.opacity + " %", t.opacity, 25, 100, v -> t.opacity = v);
+      option("Группа", t.group.isEmpty() ? "Нет" : "Отсоединить", d -> t.group = "");
+    }
+    switch (k) {
+      case "skin" -> number("Объём слоёв", cfg.skinDepth, 1, 18, v -> cfg.skinDepth = v);
+      case "events" ->
+          number(
+              "Время метки",
+              cfg.eventMinutes + " мин",
+              cfg.eventMinutes,
+              1,
+              30,
+              v -> cfg.eventMinutes = v);
+      case "noFire" ->
+          number("Отступ текста", cfg.fireY + " px", cfg.fireY, 12, 65, v -> cfg.fireY = v);
+      case "noFog" ->
+          flag(
+              "Только обычный мир",
+              cfg.onlyOverworld,
+              () -> cfg.onlyOverworld = !cfg.onlyOverworld);
+      case "food", "tileMEAL" ->
+          flag("Насыщение", cfg.showSaturation, () -> cfg.showSaturation = !cfg.showSaturation);
+      case "sprint" ->
+          number(
+              "Мин. сытость",
+              cfg.sprintFood + " / 20",
+              cfg.sprintFood,
+              7,
+              20,
+              v -> cfg.sprintFood = v);
+      case "animations" -> number("Скорость меню", cfg.menuSpeed, 1, 10, v -> cfg.menuSpeed = v);
+      case "timers" -> {
+        flag("Свои откаты", cfg.showOwnCooldown, () -> cfg.showOwnCooldown = !cfg.showOwnCooldown);
+        flag("Таймеры цели", cfg.showEnemyTimers, () -> cfg.showEnemyTimers = !cfg.showEnemyTimers);
+      }
+      case "tileKEYS" -> flag("Показать CPS", cfg.showCps, () -> cfg.showCps = !cfg.showCps);
+      case "tilePOSITION" -> flag("Скорость BPS", cfg.showBps, () -> cfg.showBps = !cfg.showBps);
+      case "tilePOTIONS" ->
+          option(
+              "Иконки игры",
+              cfg.keepIcons ? "Всегда" : "Авто",
+              d -> cfg.keepIcons = !cfg.keepIcons);
+      case "tileARMOR" -> {
+        flag("Предупреждать", cfg.armorWarning, () -> cfg.armorWarning = !cfg.armorWarning);
+        number(
+            "Прочность", cfg.warnPercent + " %", cfg.warnPercent, 5, 50, v -> cfg.warnPercent = v);
+      }
+      case "tileTARGET", "hud" -> {
+        number(
+            "Удержание",
+            cfg.targetTicks / 20f + " с",
+            cfg.targetTicks,
+            10,
+            160,
+            v -> cfg.targetTicks = v);
+        flag("След урона", cfg.damageTrail, () -> cfg.damageTrail = !cfg.damageTrail);
+        if (k.equals("tileTARGET")) {
+          int i = targetPart;
+          var part = cfg.pieces[i];
+          option(
+              "Элемент",
+              Config.PARTS[i],
+              d -> targetPart = cycle(i, d, 0, Config.PARTS.length - 1));
+          number("Сдвиг X", part.x, -60, 60, v -> part.x = v);
+          number("Сдвиг Y", part.y, -30, 30, v -> part.y = v);
+          number("Масштаб части", part.scale + " %", part.scale, 50, 150, v -> part.scale = v);
+          number("Поворот", part.angle + "°", part.angle, -45, 45, v -> part.angle = v);
+          option("Сброс части", "По умолчанию", d -> cfg.pieces[i] = new Config.Transform());
         }
-  }
-
-  private String palette(int n) {
-    return n == 0 ? "Как HUD" : Config.THEMES[n - 1];
+        if (k.equals("hud")) {
+          flag("Снаряжение", cfg.showLoadout, () -> cfg.showLoadout = !cfg.showLoadout);
+          flag("Модель моба", cfg.mobPortrait, () -> cfg.mobPortrait = !cfg.mobPortrait);
+          flag("Пинг цели", cfg.showTargetPing, () -> cfg.showTargetPing = !cfg.showTargetPing);
+          flag(
+              "Прочность брони",
+              cfg.targetDurability,
+              () -> cfg.targetDurability = !cfg.targetDurability);
+          flag("Эффекты цели", cfg.showEffects, () -> cfg.showEffects = !cfg.showEffects);
+          flag(
+              "Показывать имя", cfg.showTargetName, () -> cfg.showTargetName = !cfg.showTargetName);
+          option(
+              "Шкала HP",
+              new String[] {"Тема", "По здоровью", "Красная"}[cfg.barMode],
+              d -> cfg.barMode = cycle(cfg.barMode, d, 0, 2));
+        }
+      }
+      case "tileBRAND" -> {
+        flag("Пинг", cfg.showPing, () -> cfg.showPing = !cfg.showPing);
+        flag("TPS", cfg.showTps, () -> cfg.showTps = !cfg.showTps);
+      }
+      case "tileNEAR" ->
+          number("Дальность", cfg.nearRange + " м", cfg.nearRange, 8, 64, v -> cfg.nearRange = v);
+      case "tileCLOCK" ->
+          option(
+              "Формат",
+              new String[] {"ЧЧ:ММ:СС", "ЧЧ:ММ", "Игровое время"}[cfg.clockMode],
+              d -> cfg.clockMode = cycle(cfg.clockMode, d, 0, 2));
+      case "tileSUPPLIES" -> flag("Скрыть нули", cfg.hideZero, () -> cfg.hideZero = !cfg.hideZero);
+      case "halo" -> {
+        number("Яркость нимба", cfg.haloGlow, 1, 10, v -> cfg.haloGlow = v);
+        colors("Тема нимба", cfg.haloTheme, v -> cfg.haloTheme = v);
+        number("Радиус", cfg.haloSize + " см", cfg.haloSize, 18, 65, v -> cfg.haloSize = v);
+        number("Высота", cfg.haloHeight + " см", cfg.haloHeight, 12, 65, v -> cfg.haloHeight = v);
+      }
+      case "trail" -> {
+        number("Яркость следа", cfg.trailGlow, 1, 10, v -> cfg.trailGlow = v);
+        colors("Тема следа", cfg.trailTheme, v -> cfg.trailTheme = v);
+        number("Толщина", cfg.trailWidth, 2, 14, v -> cfg.trailWidth = v);
+        number("Длина следа", cfg.length + " т.", cfg.length, 6, 40, v -> cfg.length = v);
+      }
+      case "rings" -> {
+        number("Яркость круга", cfg.ringGlow, 1, 10, v -> cfg.ringGlow = v);
+        colors("Тема круга", cfg.ringTheme, v -> cfg.ringTheme = v);
+        number("Время", cfg.ringTime / 20f + " с", cfg.ringTime, 10, 60, v -> cfg.ringTime = v);
+        number(
+            "Радиус круга", cfg.ringSize / 10f + " м", cfg.ringSize, 6, 30, v -> cfg.ringSize = v);
+      }
+      case "shift" -> {
+        option(
+            "Когда приседать",
+            new String[] {"В прыжке", "При ударе", "Оба режима"}[cfg.pose],
+            d -> cfg.pose = cycle(cfg.pose, d, 0, 2));
+        number(
+            "Заряд удара",
+            cfg.shiftCharge + " %",
+            cfg.shiftCharge,
+            50,
+            100,
+            v -> cfg.shiftCharge = v);
+      }
+      case "fish" ->
+          number("Пауза заброса", cfg.rodPause + " т.", cfg.rodPause, 5, 40, v -> cfg.rodPause = v);
+      case "editor" -> {
+        flag("Стыковка", cfg.snap, () -> cfg.snap = !cfg.snap);
+        number("Расстояние", cfg.magnetic + " px", cfg.magnetic, 2, 14, v -> cfg.magnetic = v);
+        flag("Скрывать пустые", cfg.cleanHud, () -> cfg.cleanHud = !cfg.cleanHud);
+        option("Раскладки", "Открыть", d -> tab(14));
+      }
+      case "theme" -> {
+        option("Палитра", themeName(), this::theme);
+        flag("Переливание", cfg.wave, () -> cfg.wave = !cfg.wave);
+        number("Скорость цвета", cfg.waveSpeed, 1, 10, v -> cfg.waveSpeed = v);
+        option(
+            "Статичный цвет",
+            Config.TINTS[cfg.tint],
+            d -> {
+              cfg.wave = false;
+              cfg.tint = cycle(cfg.tint, d, 0, 4);
+            });
+        number("Сила свечения", cfg.glow, 1, 10, v -> cfg.glow = v);
+      }
+      case "eat" ->
+          number("Порог голода", cfg.hunger + " / 20", cfg.hunger, 2, 19, v -> cfg.hunger = v);
+      case "potion" ->
+          number("Порог здоровья", cfg.heal + " HP", cfg.heal, 2, 19, v -> cfg.heal = v);
+      case "reconnect" ->
+          number("Задержка", cfg.retry + " с", cfg.retry, 5, 60, v -> cfg.retry = v);
+      case "scan" -> {
+        number(
+            "Радиус",
+            cfg.radius + " ч.",
+            cfg.radius,
+            1,
+            8,
+            v -> {
+              if (cfg.radius != v) {
+                cfg.radius = v;
+                survey.clear();
+              }
+            });
+        option("Фильтры", "Открыть", d -> tab(11));
+        option(
+            "Проверить заново",
+            survey.status(),
+            d -> {
+              if (cfg.scan) survey.clear();
+              else toggleScan();
+            });
+      }
+      case "swing" -> {
+        option("Стиль", Visuals.SWINGS[cfg.swing], d -> cfg.swing = cycle(cfg.swing, d, 0, 4));
+        number("Амплитуда", cfg.power, 1, 10, v -> cfg.power = v);
+      }
+      case "fps" ->
+          option(
+              "Цель FPS",
+              "" + Config.GOALS[cfg.target],
+              d -> cfg.target = cycle(cfg.target, d, 0, Config.GOALS.length - 1));
+      case "ambient" -> {
+        option(
+            "Время суток",
+            new String[] {"Сервер", "Рассвет", "Полдень", "Закат", "Ночь"}[cfg.worldTime],
+            d -> cfg.worldTime = cycle(cfg.worldTime, d, 0, 4));
+        option(
+            "Погода",
+            new String[] {"Сервер", "Ясно", "Дождь", "Снег"}[cfg.weather],
+            d -> cfg.weather = cycle(cfg.weather, d, 0, 3));
+        number("Частицы", cfg.density, 1, 5, v -> cfg.density = v);
+        flag("Звуки атмосферы", cfg.sounds, () -> cfg.sounds = !cfg.sounds);
+      }
+      case "sky", "light" -> {
+        if (k.equals("sky")) {
+          option(
+              "Облака",
+              cfg.cloudHue == 0 ? "Обычные" : Config.TINTS[cfg.cloudHue - 1],
+              d -> cfg.cloudHue = cycle(cfg.cloudHue, d, 0, 5));
+          option("Палитра неба", Visuals.SKIES[cfg.sky], d -> cfg.sky = cycle(cfg.sky, d, 0, 4));
+          number(
+              "Звёзды",
+              cfg.stars == 0 ? "Авто" : cfg.stars * 10 + " %",
+              cfg.stars,
+              0,
+              10,
+              v -> cfg.stars = v);
+        } else
+          option(
+              "Освещение", Visuals.LIGHTS[cfg.light], d -> cfg.light = cycle(cfg.light, d, 0, 4));
+        number("Насыщенность", cfg.strength, 1, 10, v -> cfg.strength = v);
+        option(
+            "Сбросить",
+            "По умолчанию",
+            d -> {
+              if (k.equals("sky")) cfg.sky = cfg.stars = 0;
+              else cfg.light = 0;
+            });
+      }
+      case "cross" -> {
+        option("Форма", SHAPES[cfg.cross], d -> cfg.cross = cycle(cfg.cross, d, 0, 4));
+        number("Размер", cfg.size, 2, 9, v -> cfg.size = v);
+        number("Зазор", cfg.gap, 0, 6, v -> cfg.gap = v);
+        option(
+            "Цвет",
+            Config.TINTS[cfg.crossTint],
+            d -> cfg.crossTint = cycle(cfg.crossTint, d, 0, 4));
+        option(
+            "Сбросить прицел",
+            "По умолчанию",
+            d -> {
+              cfg.resetCross();
+              flash("Прицел сброшен");
+            });
+      }
+      case "styled" ->
+          flag("Номера слотов", cfg.hotbarNumbers, () -> cfg.hotbarNumbers = !cfg.hotbarNumbers);
+      case "zl_CHUNKS" ->
+          number(
+              "Появление", cfg.fadeTime * 100 + " мс", cfg.fadeTime, 1, 20, v -> cfg.fadeTime = v);
+      case "zl_TIMER" -> number("Секунды", cfg.timerSeconds, 5, 600, v -> cfg.timerSeconds = v);
+      case "zl_COMMAND" -> {
+        option(
+            "Вставить команду",
+            Views.stream() ? "Скрыто" : cfg.draft,
+            d -> {
+              String clip = client.keyboard.getClipboard().strip();
+              if (Logic.isDraft(clip)) {
+                cfg.draft = clip;
+                flash("Черновик сохранён");
+              } else flash("Скопируйте команду от / до 256 символов");
+            });
+        option("Очистить", "/help", d -> cfg.draft = "/help");
+      }
+      case "zl_RECALL" ->
+          number(
+              "Длина клипа",
+              cfg.clipSeconds + " с",
+              cfg.clipSeconds,
+              10,
+              180,
+              v -> cfg.clipSeconds = v);
+      case "zl_FREE" ->
+          number(
+              "Расстояние",
+              cfg.orbitDistance + " м",
+              cfg.orbitDistance,
+              1,
+              7,
+              v -> cfg.orbitDistance = v);
+      case "zl_FLASH" -> colors("Цвет попадания", cfg.hitColor, v -> cfg.hitColor = v);
+      case "zl_BODY" -> number("Амплитуда", cfg.bodyMotion, 1, 10, v -> cfg.bodyMotion = v);
+      case "zl_ZOOM" -> {
+        number("Плавность", cfg.zoomSpeed, 1, 10, v -> cfg.zoomSpeed = v);
+        number("Приближение", cfg.zoomFactor + "×", cfg.zoomFactor, 2, 12, v -> cfg.zoomFactor = v);
+      }
+      case "zl_ASPECT" ->
+          number("Ширина", cfg.aspect + " %", cfg.aspect, 65, 155, v -> cfg.aspect = v);
+      case "zl_HAT" -> {
+        colors("Тема шляпы", cfg.hatTheme, v -> cfg.hatTheme = v);
+        number("Радиус", cfg.hatSize, 4, 12, v -> cfg.hatSize = v);
+      }
+      case "zl_HITBOX" -> {
+        colors("Тема хитбокса", cfg.hitboxTheme, v -> cfg.hitboxTheme = v);
+        flag("Только игроки", cfg.playersOnly, () -> cfg.playersOnly = !cfg.playersOnly);
+        number("Дальность", cfg.hitboxRange, 3, 48, v -> cfg.hitboxRange = v);
+      }
+      case "zl_REGION" ->
+          number(
+              "Радиус",
+              cfg.regionSize == 0 ? "Чанк" : cfg.regionSize + " м",
+              cfg.regionSize,
+              0,
+              32,
+              v -> cfg.regionSize = v);
+      case "zl_DUMMY" ->
+          number(
+              "Возрождение", cfg.dummyDelay + " с", cfg.dummyDelay, 1, 10, v -> cfg.dummyDelay = v);
+      case "zl_GUARD" ->
+          number("Время боя", cfg.guardTime + " с", cfg.guardTime, 3, 60, v -> cfg.guardTime = v);
+      case "zl_BUBBLES", "zl_KILL", "zl_DEATH", "zl_JUMP", "zl_PLACE" ->
+          colors("Тема вспышек", cfg.hitTheme, v -> cfg.hitTheme = v);
+      case "zl_HANDS" -> number("Покачивание", cfg.armSway, 1, 10, v -> cfg.armSway = v);
+      case "zl_FAST" -> number("Выбрать слот", cfg.fastSlot, 1, 9, v -> cfg.fastSlot = v);
+      case "zl_SLOTS" -> {
+        number("Первый слот", cfg.swapA, 1, 9, v -> cfg.swapA = v);
+        number("Второй слот", cfg.swapB, 1, 9, v -> cfg.swapB = v);
+      }
+      case "zl_SAVE" -> number("Запас", cfg.saveLimit, 1, 60, v -> cfg.saveLimit = v);
+      case "zl_LOCK" -> number("Слот", cfg.lockSlot, 1, 9, v -> cfg.lockSlot = v);
+      case "zl_CLICK" ->
+          number(
+              "Интервал",
+              cfg.repeatDelay + " т.",
+              cfg.repeatDelay,
+              2,
+              20,
+              v -> cfg.repeatDelay = v);
+      case "zl_MODEL" ->
+          option("Вид", cfg.model == 0 ? "Мини" : "Вверх ногами", d -> cfg.model = 1 - cfg.model);
+      case "zl_SEASON" ->
+          option(
+              "Сезон",
+              new String[] {"Весна", "Лето", "Осень", "Зима"}[cfg.season],
+              d -> cfg.season = cycle(cfg.season, d, 0, 3));
+      case "zl_SCORE" ->
+          number(
+              "Масштаб", cfg.scoreScale + " %", cfg.scoreScale, 60, 120, v -> cfg.scoreScale = v);
+      case "tileTNT" -> number("Дальность", cfg.tntRange, 5, 64, v -> cfg.tntRange = v);
+      case "zl_OUTLINE" -> {
+        option(
+            "Эффект",
+            BlockGlow.STYLES[cfg.outlineMode],
+            d -> cfg.outlineMode = cycle(cfg.outlineMode, d, 0, BlockGlow.STYLES.length - 1));
+        number("Толщина", cfg.outlineSize, 1, 10, v -> cfg.outlineSize = v);
+        number("Скорость", cfg.outlineSpeed, 0, 10, v -> cfg.outlineSpeed = v);
+        number("Заливка", cfg.outlineFill + " %", cfg.outlineFill, 0, 60, v -> cfg.outlineFill = v);
+        number("Сияние", cfg.outlineGlow, 1, 10, v -> cfg.outlineGlow = v);
+        number(
+            "Непрозрачность",
+            cfg.outlineAlpha + " %",
+            cfg.outlineAlpha,
+            5,
+            100,
+            v -> cfg.outlineAlpha = v);
+        flag("Дальние рёбра", cfg.outlineThrough, () -> cfg.outlineThrough = !cfg.outlineThrough);
+        option(
+            "Цвет темы",
+            cfg.outlineColor == 0 ? "Как HUD" : Config.TINTS[cfg.outlineColor - 1],
+            d -> cfg.outlineColor = cycle(cfg.outlineColor, d, 0, 5));
+      }
+      case "zl_ORBIT" -> {
+        colors("Тема орбит", cfg.orbitTheme, v -> cfg.orbitTheme = v);
+        number("Количество", cfg.orbitCount, 1, 6, v -> cfg.orbitCount = v);
+        number("Радиус", cfg.orbitSize / 10f + " м", cfg.orbitSize, 5, 18, v -> cfg.orbitSize = v);
+        number("Скорость", cfg.orbitSpeed, 1, 10, v -> cfg.orbitSpeed = v);
+      }
+      case "zl_WINGS" -> {
+        colors("Тема крыльев", cfg.wingsTheme, v -> cfg.wingsTheme = v);
+        number("Размах", cfg.wingsSize, 5, 18, v -> cfg.wingsSize = v);
+      }
+      case "zl_STEPS" -> {
+        colors("Тема следов", cfg.stepTheme, v -> cfg.stepTheme = v);
+        number("Время", cfg.stepLife / 20f + " с", cfg.stepLife, 8, 80, v -> cfg.stepLife = v);
+      }
+      case "zl_SPARKS" -> {
+        number("Длительность", cfg.sparkLife + " т.", cfg.sparkLife, 8, 36, v -> cfg.sparkLife = v);
+        colors("Тема искр", cfg.sparkTheme, v -> cfg.sparkTheme = v);
+        number("Количество", cfg.sparkCount, 4, 32, v -> cfg.sparkCount = v);
+        number("Размер", cfg.sparkSize, 1, 10, v -> cfg.sparkSize = v);
+      }
+      case "zl_FOCUS" -> {
+        colors("Тема кольца", cfg.focusTheme, v -> cfg.focusTheme = v);
+        number("Радиус", cfg.focusSize, 5, 18, v -> cfg.focusSize = v);
+      }
+      case "zl_MARKER" -> {
+        number("Размер", cfg.markerSize, 2, 9, v -> cfg.markerSize = v);
+        number("Время", cfg.hitTime + " т.", cfg.hitTime, 4, 20, v -> cfg.hitTime = v);
+      }
+      case "zl_DAMAGE" ->
+          number("Время", cfg.damageTime + " т.", cfg.damageTime, 8, 40, v -> cfg.damageTime = v);
+      case "zl_CHIME" -> {
+        option("Сигнал", Feedback.SOUNDS[cfg.chime], d -> cfg.chime = cycle(cfg.chime, d, 0, 2));
+        number("Громкость", cfg.volume, 1, 10, v -> cfg.volume = v);
+        option("Прослушать", "Играть", d -> Feedback.play(client));
+      }
+      case "zl_DYNAMIC" -> number("Расширение", cfg.spread, 1, 8, v -> cfg.spread = v);
+      case "zl_HEALTH" -> number("Порог", cfg.lowHp + " HP", cfg.lowHp, 2, 16, v -> cfg.lowHp = v);
+      case "zl_HAND_R" -> {
+        number("Правая · X", cfg.rightX, -10, 10, v -> cfg.rightX = v);
+        number("Правая · Y", cfg.rightY, -10, 10, v -> cfg.rightY = v);
+        number("Правая · Z", cfg.rightZ, -10, 10, v -> cfg.rightZ = v);
+        number("Размер", cfg.rightScale + " %", cfg.rightScale, 50, 150, v -> cfg.rightScale = v);
+        number("Вращение", cfg.swingR + "°", cfg.swingR, -90, 90, x -> cfg.swingR = x);
+        option(
+            "Сбросить",
+            "По умолчанию",
+            d -> {
+              cfg.rightX = cfg.rightY = cfg.rightZ = 0;
+              cfg.rightScale = 100;
+              cfg.swingR = 0;
+            });
+      }
+      case "zl_HAND_L" -> {
+        number("Левая · X", cfg.leftX, -10, 10, v -> cfg.leftX = v);
+        number("Левая · Y", cfg.leftY, -10, 10, v -> cfg.leftY = v);
+        number("Левая · Z", cfg.leftZ, -10, 10, v -> cfg.leftZ = v);
+        number("Размер", cfg.leftScale + " %", cfg.leftScale, 50, 150, v -> cfg.leftScale = v);
+        number("Вращение", cfg.swingL + "°", cfg.swingL, -90, 90, x -> cfg.swingL = x);
+        option(
+            "Сбросить",
+            "По умолчанию",
+            d -> {
+              cfg.leftX = cfg.leftY = cfg.leftZ = 0;
+              cfg.leftScale = 100;
+              cfg.swingL = 0;
+            });
+      }
+      case "zl_MOTION" -> {
+        number("Скругление", cfg.hudRadius, 0, 10, v -> cfg.hudRadius = v);
+        number("Скорость", cfg.motionSpeed, 1, 10, v -> cfg.motionSpeed = v);
+        option(
+            "Стиль панелей",
+            new String[] {"Призма", "Графит", "Воздух"}[cfg.hudStyle],
+            d -> cfg.hudStyle = cycle(cfg.hudStyle, d, 0, 2));
+      }
+      case "zl_NOTICES" ->
+          number(
+              "Время",
+              cfg.noticeTime / 20f + " с",
+              cfg.noticeTime,
+              16,
+              100,
+              v -> cfg.noticeTime = v);
+      case "zl_TOOLS" ->
+          number("Прочность", cfg.toolAlert + " %", cfg.toolAlert, 1, 50, v -> cfg.toolAlert = v);
+      case "zl_EXPIRY" ->
+          number("За сколько", cfg.expireSec + " с", cfg.expireSec, 3, 30, v -> cfg.expireSec = v);
+    }
   }
 
   private void settings() {
@@ -308,137 +784,25 @@ final class Panel extends Screen {
     if (expanded.isEmpty() || tab == 12) return;
     for (int i = 0; i < rows.size(); i++)
       if (rows.get(i).name.equals(expanded)) {
-        expandedIndex = i;
-        break;
+        String key = keyFor(expanded);
+        if (!key.isEmpty()) {
+          expandedIndex = i;
+          configure(key);
+        }
+        return;
       }
-    if (expandedIndex < 0) return;
-    String k = keyFor(expanded);
-    if (k.isEmpty()) return;
-    var key = keys.get(k);
-    option(
-        "Бинд",
-        binding.equals(k)
-            ? "Нажмите клавишу"
-            : key.isUnbound() ? "Назначить" : key.getBoundKeyLocalizedText().getString(),
-        d -> binding = k);
-    if (k.startsWith("tile")) {
-      var tile = cfg.tile(k.substring(4));
-      option("Размер", tile.scale + " %", d -> tile.scale = cycle(tile.scale, 5 * d, 60, 150));
-      option(
-          "Непрозрачность",
-          tile.opacity + " %",
-          d -> tile.opacity = cycle(tile.opacity, 5 * d, 25, 100));
-      option("Группа", tile.group.isEmpty() ? "Нет" : "Отсоединить", d -> tile.group = "");
-    }
-    if (k.equals("trail"))
-      option(
-          "Яркость следа",
-          cfg.trailGlow * 10 + " %",
-          d -> cfg.trailGlow = cycle(cfg.trailGlow, d, 1, 10));
-    if (k.equals("halo"))
-      option(
-          "Яркость нимба",
-          cfg.haloGlow * 10 + " %",
-          d -> cfg.haloGlow = cycle(cfg.haloGlow, d, 1, 10));
-    if (k.equals("rings"))
-      option(
-          "Яркость круга",
-          cfg.ringGlow * 10 + " %",
-          d -> cfg.ringGlow = cycle(cfg.ringGlow, d, 1, 10));
-    switch (k) {
-      case "hud", "tileTARGET" -> {
-        option(
-            "Удержание",
-            cfg.targetTicks / 20f + " с",
-            d -> cfg.targetTicks = Math.clamp(cfg.targetTicks + 2 * d, 10, 160));
-        option(
-            "След урона",
-            cfg.damageTrail ? "Вкл" : "Выкл",
-            d -> cfg.damageTrail = !cfg.damageTrail);
-      }
-      case "tilePOTIONS" ->
-          option(
-              "Иконки игры",
-              cfg.keepIcons ? "Всегда" : "Авто",
-              d -> cfg.keepIcons = !cfg.keepIcons);
-      case "tileARMOR" -> {
-        option(
-            "Предупреждать",
-            cfg.armorWarning ? "Да" : "Нет",
-            d -> cfg.armorWarning = !cfg.armorWarning);
-        option(
-            "Прочность",
-            cfg.warnPercent + " %",
-            d -> cfg.warnPercent = Math.clamp(cfg.warnPercent + d, 5, 50));
-      }
-      case "halo" -> {
-        option(
-            "Тема нимба",
-            palette(cfg.haloTheme),
-            d -> cfg.haloTheme = cycle(cfg.haloTheme, d, 0, 7));
-        option("Радиус", cfg.haloSize + " см", d -> cfg.haloSize = cycle(cfg.haloSize, d, 18, 65));
-        option(
-            "Высота",
-            cfg.haloHeight + " см",
-            d -> cfg.haloHeight = cycle(cfg.haloHeight, d, 12, 65));
-      }
-      case "trail" -> {
-        option(
-            "Тема следа",
-            palette(cfg.trailTheme),
-            d -> cfg.trailTheme = cycle(cfg.trailTheme, d, 0, 7));
-        option(
-            "Толщина", "" + cfg.trailWidth, d -> cfg.trailWidth = cycle(cfg.trailWidth, d, 2, 14));
-        use("Длина следа");
-      }
-      case "rings" -> {
-        option(
-            "Тема круга",
-            palette(cfg.ringTheme),
-            d -> cfg.ringTheme = cycle(cfg.ringTheme, d, 0, 7));
-        option(
-            "Время",
-            cfg.ringTime / 20.0 + " с",
-            d -> cfg.ringTime = cycle(cfg.ringTime, d * 2, 10, 60));
-        use("Радиус круга");
-      }
-      case "shift" ->
-          option(
-              "Заряд удара",
-              cfg.shiftCharge + " %",
-              d -> cfg.shiftCharge = cycle(cfg.shiftCharge, d * 5, 50, 100));
-      case "fish" ->
-          option(
-              "Пауза заброса",
-              cfg.rodPause + " т.",
-              d -> cfg.rodPause = cycle(cfg.rodPause, d, 5, 40));
-      case "snap", "editor" ->
-          option(
-              "Расстояние",
-              cfg.magnetic + " px",
-              d -> cfg.magnetic = cycle(cfg.magnetic, d, 2, 14));
-      case "theme", "wave" ->
-          option(
-              "Скорость цвета",
-              "" + cfg.waveSpeed,
-              d -> cfg.waveSpeed = cycle(cfg.waveSpeed, d, 1, 10));
-      case "eat" -> use("Порог голода");
-      case "potion" -> use("Порог здоровья");
-      case "reconnect" -> use("Задержка");
-      case "scan" -> use("Радиус", "Фильтры");
-      case "swing" -> use("Амплитуда");
-      case "fps" -> use("Цель FPS");
-      case "ambient" -> {
-        option("Частицы", "" + cfg.density, d -> cfg.density = cycle(cfg.density, d, 1, 5));
-        option("Звук", cfg.sounds ? "Вкл" : "Выкл", d -> cfg.sounds = !cfg.sounds);
-      }
-      case "sky", "light" -> use("Насыщенность", "Звёзды");
-      case "cross" -> use("Размер", "Зазор", "Цвет", "Заряд атаки");
-    }
+  }
+
+  private int optionRows() {
+    return expandedIndex < 0 ? 0 : controls.size() > 6 ? 2 : 1;
+  }
+
+  private int optionOffset(int j) {
+    return j / 6 * STEP + j % 6 / 2 * 30;
   }
 
   private int visual(int i) {
-    return i / 2 + (expandedIndex >= 0 && i / 2 > expandedIndex / 2 ? 1 : 0);
+    return i / 2 + (expandedIndex >= 0 && i / 2 > expandedIndex / 2 ? optionRows() : 0);
   }
 
   private int optionY() {
@@ -452,6 +816,14 @@ final class Panel extends Screen {
     controls.clear();
   }
 
+  int moduleCount() {
+    return rows.size();
+  }
+
+  int optionCount() {
+    return controls.size();
+  }
+
   private void open(int i) {
     var s = rows.get(i).name;
     boolean close = expanded.equals(s);
@@ -460,7 +832,7 @@ final class Panel extends Screen {
     if (!close) {
       expanded = s;
       settings();
-      offset = Math.max(offset, i / 2 - 2);
+      offset = Math.max(offset, i / 2 - 3 + optionRows());
     }
     update();
   }
@@ -468,7 +840,7 @@ final class Panel extends Screen {
   private int optionAt(double x, double y) {
     if (expandedIndex < 0 || y < TOP || y >= TOP + STEP * 4) return -1;
     for (int j = 0; j < controls.size(); j++)
-      if (hit(x, y, LEFT + 10 + j % 2 * 350, optionY() + 6 + j / 2 * 30, 335, 28)) return j;
+      if (hit(x, y, LEFT + 10 + j % 2 * 350, optionY() + 6 + optionOffset(j), 335, 28)) return j;
     return -1;
   }
 
@@ -476,43 +848,6 @@ final class Panel extends Screen {
     float fraction() {
       return (value - low) / (float) (high - low);
     }
-  }
-
-  private Slider slider(String name) {
-    return switch (name) {
-      case "Удержание" -> new Slider(cfg.targetTicks, 10, 160, v -> cfg.targetTicks = v);
-      case "Прочность" -> new Slider(cfg.warnPercent, 5, 50, v -> cfg.warnPercent = v);
-      case "Яркость следа" -> new Slider(cfg.trailGlow, 1, 10, v -> cfg.trailGlow = v);
-      case "Яркость круга" -> new Slider(cfg.ringGlow, 1, 10, v -> cfg.ringGlow = v);
-      case "Яркость нимба" -> new Slider(cfg.haloGlow, 1, 10, v -> cfg.haloGlow = v);
-      case "Толщина" -> new Slider(cfg.trailWidth, 2, 14, v -> cfg.trailWidth = v);
-      case "Высота" -> new Slider(cfg.haloHeight, 12, 65, v -> cfg.haloHeight = v);
-      case "Радиус" ->
-          keyFor(expanded).equals("halo")
-              ? new Slider(cfg.haloSize, 18, 65, v -> cfg.haloSize = v)
-              : new Slider(cfg.radius, 1, 8, v -> cfg.radius = v);
-      case "Длина следа" -> new Slider(cfg.length, 6, 40, v -> cfg.length = v);
-      case "Время" -> new Slider(cfg.ringTime, 10, 60, v -> cfg.ringTime = v);
-      case "Радиус круга" -> new Slider(cfg.ringSize, 6, 30, v -> cfg.ringSize = v);
-      case "Зазор" -> new Slider(cfg.gap, 0, 6, v -> cfg.gap = v);
-      case "Скорость цвета" -> new Slider(cfg.waveSpeed, 1, 10, v -> cfg.waveSpeed = v);
-      case "Амплитуда" -> new Slider(cfg.power, 1, 10, v -> cfg.power = v);
-      case "Порог голода" -> new Slider(cfg.hunger, 2, 19, v -> cfg.hunger = v);
-      case "Порог здоровья" -> new Slider(cfg.heal, 2, 19, v -> cfg.heal = v);
-      case "Расстояние" -> new Slider(cfg.magnetic, 2, 14, v -> cfg.magnetic = v);
-      case "Частицы" -> new Slider(cfg.density, 1, 5, v -> cfg.density = v);
-      case "Заряд удара" -> new Slider(cfg.shiftCharge, 50, 100, v -> cfg.shiftCharge = v);
-      case "Пауза заброса" -> new Slider(cfg.rodPause, 5, 40, v -> cfg.rodPause = v);
-      case "Размер", "Непрозрачность" -> {
-        String k = keyFor(expanded);
-        if (!k.startsWith("tile")) yield new Slider(cfg.size, 2, 9, v -> cfg.size = v);
-        var tile = cfg.tile(k.substring(4));
-        yield name.equals("Размер")
-            ? new Slider(tile.scale, 60, 150, v -> tile.scale = v)
-            : new Slider(tile.opacity, 25, 100, v -> tile.opacity = v);
-      }
-      default -> null;
-    };
   }
 
   private Slider dragging;
@@ -544,23 +879,47 @@ final class Panel extends Screen {
 
   private void drawOptions(DrawContext g, double x, double y) {
     int top = optionY();
-    if (expandedIndex < 0 || top < TOP || top >= TOP + 4 * STEP) return;
+    if (expandedIndex < 0 || top + (optionRows() - 1) * STEP < TOP || top >= TOP + 4 * STEP) return;
     int hot = optionAt(x, y);
-    float ease = cfg.animations ? Math.min(1f, (System.nanoTime() - changed) / 150000000f) : 1;
+    float ease =
+        cfg.animations
+            ? Math.min(
+                1f, (System.nanoTime() - changed) * (.5f + cfg.menuSpeed * .10f) / 150000000f)
+            : 1;
     var matrix = g.getMatrices();
     matrix.pushMatrix();
     matrix.translate(0, top);
     matrix.scale(1f, .75f + .25f * ease);
     matrix.translate(0, -top);
-    Face.round(g, LEFT, top, 704, 99, 13, 0xff1a1b22);
+    for (int row = 0; row < optionRows(); row++) {
+      int y0 = top + row * STEP;
+      if (y0 >= TOP && y0 < TOP + 4 * STEP) Face.round(g, LEFT, y0, 704, 99, 13, 0xff141929);
+    }
+    int pad = controls.size() <= 2 ? 47 : controls.size() <= 4 ? 67 : 97;
+    if (pad < 97) {
+      Face.icon(g, 6, LEFT + 16, top + pad + 5, 18, ACCENT);
+      String hint =
+          controls.size() == 1
+              ? "Нажмите «Бинд», затем клавишу или боковую кнопку мыши"
+              : "Точная настройка   •   ЛКМ увеличить, ПКМ уменьшить";
+      label(g, Face.clip(hint, 635, 14, false), LEFT + 43, top + pad + 6, 14, false, MUTED);
+    }
     int pos = LEFT + expandedIndex % 2 * COL + 20;
-    Face.round(g, pos, top - 16, 3, 20, 1, ACCENT);
+    if (top > TOP) Face.round(g, pos, top - 16, 3, 20, 1, ACCENT);
     for (int j = 0; j < controls.size(); j++) {
       var control = controls.get(j);
-      int xx = LEFT + 10 + j % 2 * 350, yy = top + 6 + j / 2 * 30;
-      Face.round(g, xx, yy, 335, 28, 8, j == hot ? 0xff343641 : 0xff23242d);
-      label(g, control.name, xx + 9, yy + 5, 15, true, PAPER);
-      var range = slider(control.name);
+      int xx = LEFT + 10 + j % 2 * 350, yy = top + 6 + optionOffset(j);
+      if (yy < TOP || yy >= TOP + 4 * STEP) continue;
+      Face.round(g, xx, yy, 335, 28, 8, j == hot ? 0xff343641 : 0xff21283b);
+      label(
+          g,
+          Face.clip(control.name, control.range == null ? 162 : 135, 15, true),
+          xx + 9,
+          yy + 5,
+          15,
+          true,
+          PAPER);
+      var range = control.range;
       if (range != null) {
         int n = Math.round(range.fraction() * 96);
         Face.round(g, xx + 151, yy + 12, 96, 4, 2, 0xff484f65);
@@ -596,7 +955,7 @@ final class Panel extends Screen {
     g.fillGradient(0, 0, width, height, 0x81080f19, 0xad080e18);
   }
 
-  private void tab(int next) {
+  void tab(int next) {
     finishDrag();
     remember();
     query = "";
@@ -641,31 +1000,42 @@ final class Panel extends Screen {
     l = (width - W * zoom) / 2;
     t = (height - H * zoom) / 2;
     rows.clear();
-    catalog.clear();
+
     if (tab == 12) profileRows();
     else if (query.isBlank() && tab != 13) populate(tab);
     else {
       int oldPage = page;
       for (int i = 0; i < 12; i++) populate(i);
       populate(14);
+      populate(15);
       page = oldPage;
-      catalog.addAll(rows);
+
       var seen = new java.util.HashSet<String>();
       String q = query.strip().toLowerCase(java.util.Locale.ROOT);
       rows.removeIf(
           r ->
               (tab == 13 && q.isEmpty() && !cfg.favorites.contains(r.name))
-                  || !r.name.toLowerCase(java.util.Locale.ROOT).contains(q)
+                  || !matchesQuery(r, q)
                   || !seen.add(r.name));
     }
-    if (catalog.isEmpty()) catalog.addAll(rows);
+
     settings();
     if (focus >= rows.size()) focus = -1;
     offset = Math.clamp(offset, 0, maxScroll());
   }
 
+  private boolean matchesQuery(Row row, String q) {
+    if (q.isEmpty() || row.name.toLowerCase(java.util.Locale.ROOT).contains(q)) return true;
+    String key = keyFor(row.name);
+    if (key.isEmpty()) return false;
+    configure(key);
+    for (var o : controls) if (o.name.toLowerCase(java.util.Locale.ROOT).contains(q)) return true;
+    return key.equals("zl_OUTLINE")
+        && String.join(" ", BlockGlow.STYLES).toLowerCase(java.util.Locale.ROOT).contains(q);
+  }
+
   private int maxScroll() {
-    return Math.max(0, (rows.size() + 1) / 2 - 4 + (expandedIndex >= 0 ? 1 : 0));
+    return Math.max(0, (rows.size() + 1) / 2 - 4 + optionRows());
   }
 
   private void populate(int tab) {
@@ -679,7 +1049,7 @@ final class Panel extends Screen {
             "Съёмка",
             "Только координаты и часы с лёгким фоном",
             () -> preset(HudPresets.Style.FILM));
-        link("Полная", "Все 14 виджетов в исходных позициях", () -> preset(HudPresets.Style.FULL));
+        link("Полная", "22 виджета в исходных позициях", () -> preset(HudPresets.Style.FULL));
         link(
             "Вернуть",
             "Отменить последнее применение раскладки",
@@ -692,138 +1062,74 @@ final class Panel extends Screen {
             "Редактор HUD",
             "Изменить положение виджетов",
             () -> client.setScreen(new LayoutScreen(this)));
-        toggle(
-            "Скрывать пустые",
-            cfg.cleanHud,
-            "Эффекты и перезарядки без записей",
-            () -> cfg.cleanHud = !cfg.cleanHud);
+
         link("Конфиги", "Сохранить текущую раскладку в профиле", () -> tab(12));
         link("Виджеты", "Настроить видимость и размер блоков", () -> tab(10));
       }
       case 0 -> {
         link(
             "Редактор HUD",
-            "Перенос и масштаб виджетов",
+            "Перенос, масштаб и стыковка",
             () -> client.setScreen(new LayoutScreen(this)));
+        row("Тема", themeName(), "Цвет меню, HUD и эффектов", this::theme);
         toggle(
-            "Панель цели",
-            cfg.hud,
-            "Здоровье, броня, расстояние и снаряжение",
-            () -> cfg.hud = !cfg.hud);
-        link("Раскладки HUD", "Арена, съёмка, полная и отмена", () -> tab(14));
+            "Новый хотбар",
+            cfg.styled,
+            "Плавное выделение и номера слотов",
+            () -> cfg.styled = !cfg.styled);
         toggle(
-            "Таймеры",
-            cfg.timers,
-            "≈ означает оценку по действиям",
-            () -> cfg.timers = !cfg.timers);
-        toggle("Подсказки еды", cfg.food, "Насыщение от еды в руке", () -> cfg.food = !cfg.food);
-        toggle(
-            "Координаты ивентов",
-            cfg.events,
-            "Из чата и строки над хотбаром",
-            () -> {
-              cfg.events = !cfg.events;
-              nav.event = null;
-            });
-        toggle(
-            "Навигация",
-            cfg.markers,
-            "Направление, расстояние и высота метки",
-            () -> cfg.markers = !cfg.markers);
-        toggle(
-            "Счётчик FPS",
-            cfg.meter,
-            "Частота кадров в левом верхнем углу",
-            () -> cfg.meter = !cfg.meter);
-        row("Тема", themeName(), "Цвет меню, виджетов и свечения", this::theme);
+            "Шкалы состояния",
+            cfg.gauges,
+            "Здоровье и голод в цифрах",
+            () -> cfg.gauges = !cfg.gauges);
         toggle(
             "Анимации меню",
             cfg.animations,
-            "Смена вкладок и движение переключателей",
+            "Карточки и переключатели",
             () -> cfg.animations = !cfg.animations);
+        toggle(
+            "Счётчик FPS",
+            cfg.meter,
+            "Частота кадров в строке статуса",
+            () -> cfg.meter = !cfg.meter);
       }
       case 1 -> {
         row(
-            "Форма",
+            "Прицел",
             SHAPES[cfg.cross],
-            "Обычный прицел возвращает настройки игры",
+            "Форма, зазор, цвет и сброс",
             d -> cfg.cross = cycle(cfg.cross, d, 0, 4));
-        row(
-            "Размер",
-            String.valueOf(cfg.size),
-            "Длина линий или диаметр точки",
-            d -> cfg.size = cycle(cfg.size, d, 2, 9));
-        row(
-            "Зазор",
-            String.valueOf(cfg.gap),
-            "Расстояние от центра до линий",
-            d -> cfg.gap = cycle(cfg.gap, d, 0, 6));
-        row(
-            "Цвет",
-            Config.TINTS[cfg.crossTint],
-            "При наведении на цель прицел станет красным",
-            d -> cfg.crossTint = cycle(cfg.crossTint, d, 0, Config.COLORS.length - 1));
         toggle(
-            "Заряд атаки",
-            cfg.charge,
-            "Показывать заряд под прицелом",
-            () -> cfg.charge = !cfg.charge);
-        link(
-            "Сбросить прицел",
-            "Только форма, размер, зазор, цвет и заряд",
-            () -> {
-              cfg.resetCross();
-              flash("Прицел сброшен");
-            });
+            "Заряд атаки", cfg.charge, "Полоска готовности удара", () -> cfg.charge = !cfg.charge);
+        toggle(
+            "Панель цели",
+            LayoutScreen.Part.TARGET.enabled(),
+            "Здоровье, броня и расстояние",
+            LayoutScreen.Part.TARGET::toggle);
+        toggle(
+            "Таймеры", cfg.timers, "Откаты и наблюдаемые эффекты", () -> cfg.timers = !cfg.timers);
       }
       case 2 -> {
-        toggle(
-            "Авто-еда",
-            cfg.eat,
-            "Берёт еду из хотбара и возвращает слот",
-            () -> cfg.eat = !cfg.eat);
-        row(
-            "Порог голода",
-            cfg.hunger + " / 20",
-            "Начать есть при указанном уровне или ниже",
-            d -> cfg.hunger = cycle(cfg.hunger, d, 2, 19));
-        toggle(
-            "Авто-зелье",
-            cfg.potion,
-            "Питьевые зелья лечения и регенерации",
-            () -> cfg.potion = !cfg.potion);
-        row(
-            "Порог здоровья",
-            cfg.heal + " HP",
-            "Срабатывает при нехватке здоровья",
-            d -> cfg.heal = cycle(cfg.heal, d, 2, 19));
-        toggle(
-            "Авто-рыбалка",
-            cfg.fish,
-            "Держите удочку и смотрите на воду",
-            () -> cfg.fish = !cfg.fish);
+        toggle("Авто-еда", cfg.eat, "Еда из хотбара с возвратом слота", () -> cfg.eat = !cfg.eat);
+        toggle("Авто-зелье", cfg.potion, "Лечение и регенерация", () -> cfg.potion = !cfg.potion);
+        toggle("Авто-рыбалка", cfg.fish, "С удочкой в руке у воды", () -> cfg.fish = !cfg.fish);
         toggle(
             "Авто-шифт",
             cfg.shift,
-            "Приседание · "
-                + client.options.sneakKey.getBoundKeyLocalizedText().getString()
-                + " · при падении на цель",
+            "При падении на цель • "
+                + client.options.sneakKey.getBoundKeyLocalizedText().getString(),
             () -> cfg.shift = !cfg.shift);
-        toggle(
-            "Автоспринт",
-            cfg.sprint,
-            "При движении вперёд. Приседание в приоритете",
-            () -> cfg.sprint = !cfg.sprint);
+        toggle("Автоспринт", cfg.sprint, "При движении вперёд", () -> cfg.sprint = !cfg.sprint);
         toggle(
             "Переподключение",
             cfg.reconnect,
-            "Одна попытка после обрыва соединения",
+            "Повторный вход при обрыве связи",
             () -> cfg.reconnect = !cfg.reconnect);
-        row(
-            "Задержка",
-            cfg.retry + " с",
-            "Выход в меню отменит повторный вход",
-            d -> cfg.retry = cycle(cfg.retry / 5, d, 1, 12) * 5);
+        toggle(
+            "Подсказки еды",
+            LayoutScreen.Part.MEAL.enabled(),
+            "Насыщение от еды в руке",
+            LayoutScreen.Part.MEAL::toggle);
       }
       case 3 -> {
         boolean on = client.getResourcePackManager().getEnabledIds().contains(PACK);
@@ -852,11 +1158,6 @@ final class Panel extends Screen {
             cfg.noFire,
             "При горении останется предупреждение",
             () -> cfg.noFire = !cfg.noFire);
-        toggle(
-            "Атмосфера",
-            cfg.ambient,
-            "Днём лепестки, ночью светлячки и тихие звуки",
-            () -> cfg.ambient = !cfg.ambient);
       }
       case 4 -> {
         toggle(
@@ -864,23 +1165,6 @@ final class Panel extends Screen {
             cfg.scan,
             "Только загруженные чанки. Учитывайте правила",
             ZL::toggleScan);
-        row(
-            "Радиус",
-            cfg.radius + (cfg.radius == 1 ? " чанк" : cfg.radius < 5 ? " чанка" : " чанков"),
-            "Радиус вокруг игрока в чанках",
-            d -> {
-              cfg.radius = cycle(cfg.radius, d, 1, 8);
-              survey.clear();
-            });
-        link("Фильтры", "Выбрать структуры для поиска", () -> tab(11));
-        row(
-            "Проверить заново",
-            survey.status(),
-            "Очистить результаты и обновить поиск",
-            d -> {
-              if (cfg.scan) survey.clear();
-              else toggleScan();
-            });
         if (!survey.results().isEmpty()) matches(survey.results(), false, 3);
       }
       case 5 -> {
@@ -909,6 +1193,14 @@ final class Panel extends Screen {
             cfg.markers,
             "Видимость навигации на экране",
             () -> cfg.markers = !cfg.markers);
+        toggle(
+            "Координаты ивентов",
+            cfg.events,
+            "Временные метки из чата",
+            () -> {
+              cfg.events = !cfg.events;
+              nav.event = null;
+            });
         matches(nav.pins(), true, 4);
       }
       case 6 -> {
@@ -917,11 +1209,6 @@ final class Panel extends Screen {
             perf.status(),
             "Выключение вернёт исходную графику",
             d -> perf.toggle(client));
-        row(
-            "Цель FPS",
-            String.valueOf(Config.GOALS[cfg.target]),
-            "Учитывает лимит кадров и вертикальную синхронизацию",
-            d -> cfg.target = cycle(cfg.target, d, 0, Config.GOALS.length - 1));
         link(
             "Назначить клавиши",
             "Найдите раздел ZL Visuals в управлении",
@@ -944,150 +1231,32 @@ final class Panel extends Screen {
         toggle(
             "Круг прыжка", cfg.rings, "Двойная волна в точке отрыва", () -> cfg.rings = !cfg.rings);
         toggle("Нимб в F5", cfg.halo, "Светящийся обод над головой", () -> cfg.halo = !cfg.halo);
-        row("Тема эффектов", themeName(), "Свой цвет задаётся в настройках", this::theme);
-        row(
-            "Яркость",
-            cfg.glow * 10 + "%",
-            "Интенсивность свечения",
-            d -> cfg.glow = cycle(cfg.glow, d, 1, 10));
-        row(
-            "Длина следа",
-            cfg.length + " т.",
-            "Длительность следа в тиках",
-            d -> cfg.length = cycle(cfg.length, d * 2, 6, 40));
-        row(
-            "Радиус круга",
-            cfg.ringSize / 10.0 + " м",
-            "Размер волны под ногами",
-            d -> cfg.ringSize = cycle(cfg.ringSize, d, 6, 30));
       }
       case 8 -> {
         row(
             "Удар",
             Visuals.SWINGS[cfg.swing],
-            "Анимация предмета от первого лица",
+            "Анимация взмаха от первого лица",
             d -> cfg.swing = cycle(cfg.swing, d, 0, 4));
-        row(
-            "Амплитуда",
-            cfg.power * 10 + "%",
-            "Меняет движение, урон остаётся прежним",
-            d -> cfg.power = cycle(cfg.power, d, 1, 10));
-        row(
-            "Правая · X",
-            "" + cfg.rightX,
-            "Влево / вправо",
-            d -> cfg.rightX = cycle(cfg.rightX, d, -10, 10));
-        row(
-            "Правая · Y",
-            "" + cfg.rightY,
-            "Вниз / вверх",
-            d -> cfg.rightY = cycle(cfg.rightY, d, -10, 10));
-        row(
-            "Правая · Z",
-            "" + cfg.rightZ,
-            "Дальше / ближе",
-            d -> cfg.rightZ = cycle(cfg.rightZ, d, -10, 10));
-        row(
-            "Левая · X",
-            "" + cfg.leftX,
-            "Влево / вправо",
-            d -> cfg.leftX = cycle(cfg.leftX, d, -10, 10));
-        row(
-            "Левая · Y",
-            "" + cfg.leftY,
-            "Вниз / вверх",
-            d -> cfg.leftY = cycle(cfg.leftY, d, -10, 10));
-        row(
-            "Левая · Z",
-            "" + cfg.leftZ,
-            "Дальше / ближе",
-            d -> cfg.leftZ = cycle(cfg.leftZ, d, -10, 10));
-        link(
-            "Вернуть положение",
-            "Сбросить только смещения рук",
-            () -> cfg.rightX = cfg.rightY = cfg.rightZ = cfg.leftX = cfg.leftY = cfg.leftZ = 0);
       }
       case 9 -> {
         row(
             "Небо",
             Visuals.SKIES[cfg.sky],
-            "Палитра неба обычного мира",
+            "Палитра неба и яркость звёзд",
             d -> cfg.sky = cycle(cfg.sky, d, 0, 4));
         row(
             "Свет мира",
             Visuals.LIGHTS[cfg.light],
             "Оттенок дневного освещения",
             d -> cfg.light = cycle(cfg.light, d, 0, 4));
-        row(
-            "Насыщенность",
-            cfg.strength * 10 + "%",
-            "Смешивание с цветами биома",
-            d -> cfg.strength = cycle(cfg.strength, d, 1, 10));
-        row(
-            "Звёзды",
-            cfg.stars == 0 ? "Авто" : cfg.stars * 10 + "%",
-            "Яркость звёзд на небе",
-            d -> cfg.stars = cycle(cfg.stars, d, 0, 10));
         toggle(
             "Атмосфера",
             cfg.ambient,
-            "Лепестки и светлячки на открытом воздухе",
+            "Лепестки, светлячки и звук",
             () -> cfg.ambient = !cfg.ambient);
-        row(
-            "Частицы",
-            "" + cfg.density,
-            "Плотность атмосферных частиц",
-            d -> cfg.density = cycle(cfg.density, d, 1, 5));
-        toggle(
-            "Звуки атмосферы",
-            cfg.sounds,
-            "Тихие звуки при включённой атмосфере",
-            () -> cfg.sounds = !cfg.sounds);
-        link(
-            "Сбросить освещение",
-            "Вернуть естественные цвета мира",
-            () -> {
-              cfg.sky = cfg.light = cfg.stars = 0;
-              cfg.strength = 6;
-            });
       }
       case 10 -> {
-        link(
-            "Редактор HUD",
-            "Положение, размер, видимость каждого блока",
-            () -> client.setScreen(new LayoutScreen(this)));
-        toggle(
-            "Новый хотбар",
-            cfg.styled,
-            "Тёмные ячейки и цветное выделение",
-            () -> cfg.styled = !cfg.styled);
-        toggle(
-            "Шкалы состояния",
-            cfg.gauges,
-            "Здоровье и голод в цифрах",
-            () -> cfg.gauges = !cfg.gauges);
-        toggle(
-            "Переливание",
-            cfg.wave,
-            "Анимированные акценты интерфейса",
-            () -> cfg.wave = !cfg.wave);
-        row(
-            "Скорость цвета",
-            "" + cfg.waveSpeed,
-            "Скорость смены оттенков",
-            d -> cfg.waveSpeed = cycle(cfg.waveSpeed, d, 1, 10));
-        row(
-            "Статичный цвет",
-            Config.TINTS[cfg.tint],
-            "Отключает переливание при выборе",
-            d -> {
-              cfg.wave = false;
-              cfg.tint = cycle(cfg.tint, d, 0, 4);
-            });
-        link(
-            "Бинды функций",
-            "Раздел ZL Visuals в настройках клавиш",
-            () -> client.setScreen(new KeybindsScreen(this, client.options)));
         String[] hints = {
           "Логотип, FPS и задержка",
           "Экипировка и здоровье цели",
@@ -1102,19 +1271,20 @@ final class Panel extends Screen {
           "График скорости за 5 секунд",
           "Местное время компьютера",
           "Содержимое 27 ячеек рюкзака",
-          "Тотемы, жемчуг и два вида золотых яблок"
+          "Тотемы, жемчуг и яблоки",
+          "Курс и стороны света",
+          "Время в мире и пройденный путь",
+          "Видимые игроки рядом",
+          "Прочность предмета в руке",
+          "Координаты в другом измерении",
+          "Активные модули с биндом",
+          "Ближайший видимый динамит",
+          "Фоновая музыка Minecraft"
         };
         for (var p : LayoutScreen.Part.values()) {
-          var tile = p.tile();
-          toggle(
-              p.title + " HUD", !tile.hidden, hints[p.ordinal()], () -> tile.hidden = !tile.hidden);
+
+          toggle(p.title + " HUD", p.enabled(), hints[p.ordinal()], p::toggle);
         }
-        toggle(
-            "Стыковка",
-            cfg.snap,
-            "Присоединение блоков при переносе в чате",
-            () -> cfg.snap = !cfg.snap);
-        row("Тема", themeName(), "Цвет HUD и меню", this::theme);
       }
       case 11 -> {
         toggle(
@@ -1151,6 +1321,31 @@ final class Panel extends Screen {
             });
         link("Вернуться к сканеру", "Настройки применяются сразу", () -> tab(4));
       }
+    }
+    if (tab == 16) {
+      toggle("Нимб в F5", cfg.halo, "Светящийся обод", () -> cfg.halo = !cfg.halo);
+      toggle("Слои скина", cfg.skin, "Объём одежды", () -> cfg.skin = !cfg.skin);
+    }
+    for (var feature : Feature.values()) {
+      if (feature.section != tab
+          && !(tab == 16
+              && switch (feature) {
+                case WINGS, HAT, CAPE, MODEL, ORBIT -> true;
+                default -> false;
+              })) continue;
+      if (feature == Feature.CLOSET) link(feature.title, feature.hint, () -> tab(16));
+      else if (feature.action())
+        link(
+            feature.title,
+            feature.hint,
+            () -> {
+              if (feature == Feature.SOUND
+                  || feature == Feature.CLIP
+                  || feature == Feature.MUSIC
+                  || feature == Feature.TIMER) feature.toggle();
+              else flash("Назначьте клавишу и нажмите её в игре");
+            });
+      else toggle(feature.title, feature.on(), feature.hint, feature::toggle);
     }
   }
 
@@ -1194,8 +1389,10 @@ final class Panel extends Screen {
     if (!hit(x, y, LEFT, TOP, COL * 2, STEP * 4)) return -1;
     int col = (int) (x - LEFT) / COL, row = (int) (y - TOP) / STEP;
     int slot = row + offset;
-    if (expandedIndex >= 0 && slot == expandedIndex / 2 + 1) return -1;
-    if (expandedIndex >= 0 && slot > expandedIndex / 2 + 1) slot--;
+    if (expandedIndex >= 0 && slot > expandedIndex / 2) {
+      if (slot <= expandedIndex / 2 + optionRows()) return -1;
+      slot -= optionRows();
+    }
     int i = slot * 2 + col;
     return i < rows.size() && hit(x, y, LEFT + col * COL, TOP + row * STEP, COL - 14, STEP - 14)
         ? i
@@ -1239,6 +1436,10 @@ final class Panel extends Screen {
       tab(13);
       return true;
     }
+    if (hit(x, y, 105, 503, 86, 35)) {
+      tab(15);
+      return true;
+    }
     if (hit(x, y, 14, 503, 176, 35)) {
       tab(14);
       return true;
@@ -1260,7 +1461,7 @@ final class Panel extends Screen {
       if (click.button() == 0
           && x >= trackStart - 6
           && x <= trackStart + 102
-          && (dragging = slider(opt.name)) != null) {
+          && (dragging = opt.range) != null) {
         slide(x);
         return true;
       }
@@ -1374,7 +1575,6 @@ final class Panel extends Screen {
       return true;
     }
     if (typing) {
-
       if (key.key() == GLFW_KEY_BACKSPACE) {
         if (!query.isEmpty())
           query = query.substring(0, query.offsetByCodePoints(query.length(), -1));
@@ -1403,10 +1603,14 @@ final class Panel extends Screen {
           tab(
               Logic.adjacent(
                   NAV, tab == 11 ? 4 : tab, (key.modifiers() & GLFW_MOD_SHIFT) != 0 ? -1 : 1));
+      case GLFW_KEY_RIGHT -> {
+        if (focus >= 0 && !keyFor(rows.get(focus).name).isEmpty()) open(focus);
+        else activate(focus, 1);
+      }
       case GLFW_KEY_UP -> focus = focus <= 0 ? rows.size() - 1 : focus - 1;
       case GLFW_KEY_DOWN -> focus = rows.isEmpty() ? -1 : (focus + 1) % rows.size();
       case GLFW_KEY_LEFT -> activate(focus, -1);
-      case GLFW_KEY_RIGHT, GLFW_KEY_ENTER, GLFW_KEY_SPACE -> activate(focus, 1);
+      case GLFW_KEY_ENTER, GLFW_KEY_SPACE -> activate(focus, 1);
       default -> {
         return super.keyPressed(key);
       }
@@ -1424,6 +1628,8 @@ final class Panel extends Screen {
     var item = rows.get(i);
     int ACCENT = cfg.tone((i % 2) * .24 + i / 2 * .08);
     int w = COL - 14, right = x + w - 18;
+    if (i == expandedIndex)
+      Face.round(g, x - 1, y - 1, w + 2, 101, 16, GlowMesh.alpha(ACCENT, .65));
     Face.round(g, x, y, w, 99, 15, hot ? 0xff282f44 : SHADE);
     int span = 46;
     if (item.toggle != null) {
@@ -1432,7 +1638,7 @@ final class Panel extends Screen {
       Face.round(g, right - 44, y + 20, 44, 24, 12, on ? ACCENT : 0xff34343b);
       float goal = on ? 1 : 0;
       float anim = toggles.getOrDefault(item.name, goal);
-      anim = cfg.animations ? anim + (goal - anim) * .30f : goal;
+      anim = cfg.animations ? anim + (goal - anim) * (.075f + cfg.menuSpeed * .045f) : goal;
       toggles.put(item.name, anim);
       Face.round(
           g, right - 41 + Math.round(anim * 20), y + 23, 18, 18, 9, on ? 0xffffffff : 0xff98989f);
@@ -1496,7 +1702,11 @@ final class Panel extends Screen {
     if (hover < 0) hover = focus;
     var m = g.getMatrices();
     m.pushMatrix();
-    float intro = cfg.animations ? Math.max(0, 1 - (System.nanoTime() - opened) / 170000000f) : 0;
+    float intro =
+        cfg.animations
+            ? Math.max(
+                0, 1 - (System.nanoTime() - opened) * (.5f + cfg.menuSpeed * .10f) / 170000000f)
+            : 0;
     m.translate(l, t);
     m.scale(zoom);
     Face.round(g, -7, -3, W + 14, H + 15, 28, 0x40000000);
@@ -1527,9 +1737,10 @@ final class Panel extends Screen {
       Face.icon(g, i, 29, yy + 6, 21, c);
       label(g, TABS[i], 63, yy + 6, 16, true, c);
     }
-    Face.round(g, 15, 503, 174, 34, 10, tab == 14 ? ACCENT : 0xff252b3e);
-    Face.icon(g, 10, 29, 509, 21, tab == 14 ? DARK : ACCENT);
-    label(g, "Раскладки", 63, 510, 16, true, tab == 14 ? DARK : PAPER);
+    Face.round(g, 14, 503, 86, 34, 10, tab == 14 ? ACCENT : 0xff252b3e);
+    label(g, "Раскладки", 21, 512, 13, true, tab == 14 ? DARK : PAPER);
+    Face.round(g, 104, 503, 86, 34, 10, tab == 15 ? ACCENT : 0xff252b3e);
+    label(g, "Инвентарь", 111, 512, 13, true, tab == 15 ? DARK : PAPER);
     Face.round(g, 477, 16, 112, 38, 12, tab == 13 ? 0xff343b50 : 0xff222738);
     star(g, 486, 28, true);
     label(g, "Избранное", 505, 26, 14, true, tab == 13 ? ACCENT : PAPER);
@@ -1596,7 +1807,7 @@ final class Panel extends Screen {
             ? "На FunTime эта сборка запрещена"
             : tab == 5
                 ? "ЛКМ выбрать    •    ПКМ удалить"
-                : "ЛКМ вперёд    •    ПКМ назад    •    Ctrl + F для поиска";
+                : "Настройки под модулем    •    Поиск по параметрам Ctrl + F";
     if (hover >= 0 && hover < rows.size() && !alert) {
       info = rows.get(hover).hint;
       if (tab != 12
@@ -1613,7 +1824,7 @@ final class Panel extends Screen {
     boolean flash = System.nanoTime() < until;
     if (flash) info = notification;
     label(g, Face.clip(info, 590, 14, false), LEFT, 562, 14, false, flash || alert ? WARN : MUTED);
-    label(g, "ZL   /   1.4", 856, 561, 14, true, SUB);
+    label(g, "ZL   /   1.5", 856, 561, 14, true, SUB);
     m.popMatrix();
   }
 }
