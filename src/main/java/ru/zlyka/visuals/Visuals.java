@@ -113,7 +113,10 @@ public final class Visuals {
           mix(
               state.skyColor,
               new int[] {0xffa4dfec, 0xff69b8ff, 0xffefad73, 0xffc7e9ff}[cfg.season]);
-    if (cfg.sky != 0) state.skyColor = mix(state.skyColor, SKY[cfg.sky]);
+    if (cfg.customSky)
+      state.skyColor = mix(state.skyColor, 0xff000000 | cfg.red << 16 | cfg.green << 8 | cfg.blue);
+    else if (cfg.sky != 0) state.skyColor = mix(state.skyColor, SKY[cfg.sky]);
+    state.starAngle += (float) Math.toRadians(cfg.starRotation);
     if (cfg.stars > 0) state.starBrightness = cfg.stars * .1f;
   }
 

@@ -9,6 +9,7 @@ import net.minecraft.util.Identifier;
 // Manrope and line icons share a filtered texture. No native font dependency at runtime.
 final class Face {
   private static final Identifier ATLAS = Identifier.of("zlvisuals", "atlas.png");
+  private static final Identifier HD = Identifier.of("zlvisuals", "atlas4k.png");
 
   private record Letter(int cell, float advance) {}
 
@@ -88,7 +89,7 @@ final class Face {
       DrawContext g, int x, int y, int w, int h, int u, int v, int sw, int sh, int color) {
     g.drawTexture(
         RenderPipelines.GUI_TEXTURED,
-        ATLAS,
+        Lobby.hd() ? HD : ATLAS,
         x,
         y,
         (float) u,

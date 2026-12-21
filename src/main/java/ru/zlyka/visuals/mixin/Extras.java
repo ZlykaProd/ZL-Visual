@@ -84,12 +84,12 @@ abstract class InventoryFx {
 
   @Unique private final Views.Entrance zl$intro = new Views.Entrance();
 
-  @Inject(method = "render", at = @At("HEAD"))
+  @Inject(method = "renderMain", at = @At("HEAD"))
   private void zl$enter(DrawContext g, int x, int y, float dt, CallbackInfo ci) {
     zl$intro.begin(g, true, 5);
   }
 
-  @Inject(method = "render", at = @At("TAIL"))
+  @Inject(method = "renderMain", at = @At("RETURN"))
   private void zl$show(DrawContext g, int x, int y, float dt, CallbackInfo ci) {
     g.getMatrices().popMatrix();
     Views.shulker(g, focusedSlot, x, y);

@@ -15,6 +15,7 @@ final class Patterns {
     {"Без узора", "Трещины", "Галактика", "Соты", "Лёд", "По эффекту"}
   };
   private static final net.minecraft.util.Identifier ATLAS = ZL.id("patterns.png");
+  private static final net.minecraft.util.Identifier HD = ZL.id("patterns4k.png");
 
   private record Quad(int tile, Vec3d a, Vec3d b, Vec3d c, Vec3d d, int first, int second) {}
 
@@ -29,7 +30,7 @@ final class Patterns {
     if (tile < 0 || tile >= 16) return;
     g.drawTexture(
         RenderPipelines.GUI_TEXTURED,
-        ATLAS,
+        Lobby.hd() ? HD : ATLAS,
         x,
         y,
         (float) (tile % 4 * 256 + 1),
@@ -109,15 +110,21 @@ final class Patterns {
   // Acquire the texture buffer only once the caller has finished emitting lightning vertices.
   void draw(WorldRenderContext ctx) {
     if (quads.isEmpty()) return;
-    var layer = RenderLayers.entityTranslucentEmissiveNoOutline(ATLAS);
+    var layer = RenderLayers.entityTranslucentEmissiveNoOutline(Lobby.hd() ? HD : ATLAS);
     var out = ctx.consumers().getBuffer(layer);
     var m = ctx.matrices().peek().getPositionMatrix();
     for (var q : quads) {
       float u = (q.tile % 4 * 256 + 1) / 1024f, v = (q.tile / 4 * 256 + 1) / 1024f, d = 254 / 1024f;
+      // Minecraft lights the back of a mirrored quad differently. Keep the UVs
+      // anchored to the model while always drawing the face toward the camera.
+      boolean front =
+          q.b.subtract(q.a).crossProduct(q.d.subtract(q.a)).dotProduct(eye.subtract(q.a)) >= 0;
       v(out, m, q.a, eye, q.first, u, v);
-      v(out, m, q.b, eye, q.second, u + d, v);
+      if (front) v(out, m, q.b, eye, q.second, u + d, v);
+      else v(out, m, q.d, eye, q.first, u, v + d);
       v(out, m, q.c, eye, q.second, u + d, v + d);
-      v(out, m, q.d, eye, q.first, u, v + d);
+      if (front) v(out, m, q.d, eye, q.first, u, v + d);
+      else v(out, m, q.b, eye, q.second, u + d, v);
     }
   }
 }

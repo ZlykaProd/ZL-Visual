@@ -1,12 +1,22 @@
 {
   "schemaVersion": 1,
   "id": "zlvisuals",
-  "version": "1.6.0+mc1.21.11",
+  "version": "1.7.0+mc1.21.11",
   "name": "ZL Visuals",
   "description": "Настраиваемая панель цели, метки, исследование чанков и визуальные эффекты.",
-  "environment": "client",
-  "entrypoints": { "client": ["ru.zlyka.visuals.ZL"] },
-  "mixins": ["zlvisuals.mixins.json"],
+  "icon": "assets/zlvisuals/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "ru.zlyka.visuals.FriendLink"
+    ],
+    "client": [
+      "ru.zlyka.visuals.ZL"
+    ]
+  },
+  "mixins": [
+    "zlvisuals.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.18.4",
     "minecraft": "1.21.11",

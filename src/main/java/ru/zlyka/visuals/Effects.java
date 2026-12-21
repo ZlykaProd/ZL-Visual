@@ -57,28 +57,69 @@ final class Effects {
         : cfg.paint(theme - 1, phase);
   }
 
+  static boolean visible(WorldRenderContext ctx, MinecraftClient c, float t) {
+    var p = c.player;
+    return !c.options.getPerspective().isFirstPerson()
+        && c.getCameraEntity() == p
+        && Views.followPearl() == null
+        && !p.isInvisible()
+        && !p.isSleeping()
+        && ctx.worldState()
+                .cameraRenderState
+                .pos
+                .squaredDistanceTo(p.getLerpedPos(t).add(0, p.getStandingEyeHeight(), 0))
+            > 1.0;
+  }
+
   static void draw(WorldRenderContext ctx) {
     var c = MinecraftClient.getInstance();
     var p = c.player;
     if (p == null || p.isSpectator() || c.options.hudHidden || c.getCameraEntity() != p) return;
-    boolean third = !c.options.getPerspective().isFirstPerson() && !p.isInvisible();
+    boolean third = visible(ctx, c, c.getRenderTickCounter().getTickProgress(false));
     boolean stars = Feature.SPARKS.on() && Feedback.burst != null && Feedback.age() < cfg.sparkLife;
     var target = Feature.FOCUS.on() ? Feedback.focused(c) : null;
     if (!stars
         && target == null
         && footprints.isEmpty()
-        && (!third || (!Feature.WINGS.on() && !Feature.ORBIT.on()))) return;
+        && (!third || (!Feature.AURA.on() && !Feature.WINGS.on() && !Feature.ORBIT.on()))) return;
     var mesh = new GlowMesh(ctx);
     var ink = new Patterns(ctx);
     float delta = c.getRenderTickCounter().getTickProgress(false);
     double time = tick + delta;
     var at = p.getLerpedPos(delta);
+    if (third && Feature.AURA.on() && !p.isGliding() && !p.isSwimming()) {
+      double phase = time * .012 * cfg.auraSpeed, r = cfg.auraRadius * .1;
+      var center = at.add(0, .035, 0);
+      ink.ring(
+          cfg.auraStyle + 1,
+          center,
+          r,
+          phase,
+          shade(cfg.auraTheme, 0),
+          shade(cfg.auraTheme, .24),
+          .83);
+      for (int i = 0; i < 18; i++) {
+        double t = (phase * .18 + i * .618) % 1, angle = i * 2.4 + phase * .4;
+        var point =
+            center.add(Math.cos(angle) * r * .77, t * p.getHeight(), Math.sin(angle) * r * .77);
+        ink.particle(
+            cfg.auraStyle + 1,
+            point,
+            .069,
+            phase * .55 + i,
+            shade(cfg.auraTheme, i * .048),
+            Math.sin(t * Math.PI) * .93);
+      }
+    }
     if (third && Feature.WINGS.on() && !p.isGliding() && !p.isSwimming() && !p.hasVehicle()) {
-      double yaw = Math.toRadians(p.bodyYaw);
+      double yaw =
+          Math.toRadians(
+              net.minecraft.util.math.MathHelper.lerpAngleDegrees(delta, p.lastBodyYaw, p.bodyYaw));
       var back = new Vec3d(Math.sin(yaw), 0, -Math.cos(yaw));
-      var root = at.add(0, p.getHeight() * .71, 0).add(back.multiply(.19));
+      var root =
+          at.add(0, p.getHeight() * .71, 0).add(back.multiply(p.isInSneakingPose() ? .28 : .20));
       for (int sign = -1; sign <= 1; sign += 2) {
-        double flap = .48 + .32 * Math.sin(time * .046 * cfg.flapSpeed);
+        double flap = .33 + .23 * Math.sin(time * .046 * cfg.flapSpeed);
         var axis =
             new Vec3d(Math.cos(yaw) * sign, 0, Math.sin(yaw) * sign)
                 .multiply(Math.cos(flap))

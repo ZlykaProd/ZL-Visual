@@ -108,6 +108,19 @@ final class Config {
       gauges = true,
       charge = true;
   int crossTint = -1, palette = 0, glow = 7, length = 16, ringSize = 15, waveSpeed = 4;
+  int quality = 0,
+      menuScale = 80,
+      red = 108,
+      green = 82,
+      blue = 205,
+      starRotation = 0,
+      crit = 1,
+      critVol = 6,
+      auraStyle = 1,
+      auraRadius = 11,
+      auraSpeed = 4,
+      auraTheme = 0;
+  boolean critSound = true, customSky;
   int sky, light, strength = 6, stars, density = 2;
   boolean sounds = true;
   int flapSpeed = 5, haloSpeed = 5, textureSpeed = 5;
@@ -341,7 +354,19 @@ final class Config {
     markerSize = Math.clamp(markerSize, 2, 9);
     hitTime = Math.clamp(hitTime, 4, 20);
     damageTime = Math.clamp(damageTime, 8, 40);
-    chime = Math.clamp(chime, 0, 2);
+    chime = Math.clamp(chime, 0, 6);
+    crit = Math.clamp(crit, 0, 6);
+    critVol = Math.clamp(critVol, 1, 10);
+    quality = Math.clamp(quality, 0, 2);
+    menuScale = Math.clamp(menuScale, 60, 100);
+    red = Math.clamp(red, 0, 255);
+    green = Math.clamp(green, 0, 255);
+    blue = Math.clamp(blue, 0, 255);
+    starRotation = Math.clamp(starRotation, 0, 360);
+    auraStyle = Math.clamp(auraStyle, 0, 3);
+    auraRadius = Math.clamp(auraRadius, 6, 22);
+    auraSpeed = Math.clamp(auraSpeed, 0, 10);
+    auraTheme = Math.clamp(auraTheme, 0, 7);
     hudStyle = Math.clamp(hudStyle, 0, 2);
     clockMode = Math.clamp(clockMode, 0, 2);
     spread = Math.clamp(spread, 1, 8);

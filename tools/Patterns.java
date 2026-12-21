@@ -256,10 +256,23 @@ public final class Patterns {
   }
 
   public static void main(String[] args) throws Exception {
-    var atlas = new BufferedImage(1024, 1024, BufferedImage.TYPE_INT_ARGB);
+    int k = args.length > 0 ? 4 : 1;
+    int n = 256 * k;
+    byte[] white = new byte[64], alpha = new byte[64];
+    java.util.Arrays.fill(white, (byte) 255);
+    for (int i = 0; i < 64; i++) alpha[i] = (byte) Math.round(i * 255f / 63);
+    var atlas =
+        k == 1
+            ? new BufferedImage(n * 4, n * 4, BufferedImage.TYPE_INT_ARGB)
+            : new BufferedImage(
+                n * 4,
+                n * 4,
+                BufferedImage.TYPE_BYTE_INDEXED,
+                new java.awt.image.IndexColorModel(8, 64, white, white, white, alpha));
     for (int i = 0; i < 16; i++) {
-      var layer = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
+      var layer = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
       g = layer.createGraphics();
+      g.scale(k, k);
       g.translate(128, 128);
       g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
       if (i < 4) orbit(i);
@@ -267,28 +280,38 @@ public final class Patterns {
       else if (i < 12) wing(i % 4);
       else panel(i % 4);
       g.dispose();
-      float[] kernel = new float[17];
+      float[] kernel = new float[16 * k + 1];
       float sum = 0;
-      for (int j = 0; j < 17; j++) {
-        kernel[j] = (float) Math.exp(-Math.pow(j - 8, 2) / 35);
+      for (int j = 0; j < kernel.length; j++) {
+        kernel[j] = (float) Math.exp(-Math.pow(j / (float) k - 8, 2) / 35);
         sum += kernel[j];
       }
-      for (int j = 0; j < 17; j++) kernel[j] /= sum;
+      for (int j = 0; j < kernel.length; j++) kernel[j] /= sum;
       var glow =
-          new java.awt.image.ConvolveOp(new java.awt.image.Kernel(17, 1, kernel))
+          new java.awt.image.ConvolveOp(new java.awt.image.Kernel(kernel.length, 1, kernel))
               .filter(layer, null);
       glow =
-          new java.awt.image.ConvolveOp(new java.awt.image.Kernel(1, 17, kernel))
+          new java.awt.image.ConvolveOp(new java.awt.image.Kernel(1, kernel.length, kernel))
               .filter(glow, null);
-      for (int x = 0; x < 256; x++)
-        for (int y = 0; y < 256; y++) {
+      for (int x = 0; x < n; x++)
+        for (int y = 0; y < n; y++) {
           int a = layer.getRGB(x, y) >>> 24, b = glow.getRGB(x, y) >>> 24;
-          atlas.setRGB(
-              i % 4 * 256 + x,
-              i / 4 * 256 + y,
-              (Math.min(255, a + Math.round(b * .9f)) << 24) | 0xffffff);
+          if (k > 1)
+            atlas
+                .getRaster()
+                .setSample(
+                    i % 4 * n + x, i / 4 * n + y, 0, Math.min(255, a + Math.round(b * .9f)) >> 2);
+          else
+            atlas.setRGB(
+                i % 4 * n + x,
+                i / 4 * n + y,
+                (Math.min(255, a + Math.round(b * .9f)) << 24) | 0xffffff);
         }
     }
-    ImageIO.write(atlas, "png", new File("src/main/resources/assets/zlvisuals/patterns.png"));
+    ImageIO.write(
+        atlas,
+        "png",
+        new File(
+            "src/main/resources/assets/zlvisuals/" + (k == 1 ? "patterns.png" : "patterns4k.png")));
   }
 }

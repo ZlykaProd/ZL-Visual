@@ -11,8 +11,10 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.math.Vec3d;
 
-final class Feedback {
-  static final String[] SOUNDS = {"Кристалл", "Стрела", "Опыт"};
+public final class Feedback {
+  static final String[] SOUNDS = {
+    "Кристалл", "Стрела", "Опыт", "Колокол", "Арфа", "Крит", "Свой WAV"
+  };
   private static LivingEntity candidate;
   private static int pending, age;
   private static float health, loss;
@@ -33,20 +35,44 @@ final class Feedback {
     Helpers.combat = cfg.guardTime * 20;
     if (cfg.shift && cfg.pose != 0) Helpers.crouch = 3;
     Scene.watch(e);
+    critical = -1;
     candidate = e;
     pending = 9;
     health = e.getHealth() + e.getAbsorptionAmount();
   }
 
+  private static int critical = -1;
+
+  public static void critical(net.minecraft.entity.Entity entity) {
+    critical(entity.getId());
+  }
+
+  public static void critical(int id) {
+    if (candidate != null && candidate.getId() == id) critical = id;
+  }
+
   static void play(MinecraftClient c) {
+    play(c, false);
+  }
+
+  static void play(MinecraftClient c, boolean crit) {
+    int selection = crit ? cfg.crit : cfg.chime;
+    float volume = (crit ? cfg.critVol : cfg.volume) * .1f;
+    if (selection == 6) {
+      HitAudio.play(c, crit, volume);
+      return;
+    }
     if (c.player != null)
       c.player.playSound(
-          switch (cfg.chime) {
+          switch (selection) {
             case 1 -> SoundEvents.ENTITY_ARROW_HIT_PLAYER;
             case 2 -> SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP;
+            case 3 -> SoundEvents.BLOCK_BELL_USE;
+            case 4 -> SoundEvents.BLOCK_NOTE_BLOCK_HARP.value();
+            case 5 -> SoundEvents.ENTITY_PLAYER_ATTACK_CRIT;
             default -> SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME;
           },
-          cfg.volume * .1f,
+          volume,
           1.3f);
   }
 
@@ -77,8 +103,8 @@ final class Feedback {
           loss = change;
           age = 0;
           burst = candidate.getEntityPos().add(0, candidate.getHeight() * .6, 0);
+          if (Feature.CHIME.on()) play(c, cfg.critSound && critical == candidate.getId());
           candidate = null;
-          if (Feature.CHIME.on()) play(c);
         }
       }
     }

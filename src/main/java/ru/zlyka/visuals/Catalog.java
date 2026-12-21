@@ -65,7 +65,7 @@ final class Catalog {
     group(15, "Инструменты", "AUTO_TOOL REFILL SAVE EXP");
     group(15, "Предметы", "SCROLL SHULKER RARITY");
     group(7, "След и прыжок", "trail rings STEPS JUMP");
-    group(7, "Гардероб", "halo WINGS HAT ORBIT CAPE skin MODEL BODY CLOSET");
+    group(7, "Гардероб", "halo WINGS AURA HAT ORBIT CAPE skin MODEL BODY CLOSET");
     group(8, "Положение рук", "HAND_R HAND_L HANDS");
     group(8, "Оружие", "swing weapon");
     group(9, "Блоки", "OUTLINE PLACE DROP CHUNKS");
@@ -107,7 +107,7 @@ final class Catalog {
     synonyms("cross", "crosshair cross hair прицел крестик сбросить сброс прицела");
     synonyms("zl_HITBOX", "fly hitbox хитбокс цвет границы");
     synonyms("zl_DUMMY", "fake player фейк тренировка бот");
-    synonyms("zl_CHIME", "hit sound хитсаунд");
+    synonyms("zl_CHIME", "hit sound хитсаунд звук крита загрузить wav свой звук");
     synonyms("zl_MARKER", "hit marker");
     synonyms("zl_HP", "fly health хп hp");
     synonyms("zl_SHIELD", "shield status щит");
@@ -146,6 +146,8 @@ final class Catalog {
     synonyms("rings", "jump circles джамп круги прыжок");
     synonyms("halo", "halo сияние нимб ангел");
     synonyms("zl_JUMP", "jump particles частицы прыжок");
+    synonyms("zl_AURA", "aura аура свечение персонажа");
+    synonyms("animations", "масштаб меню размер меню 4к 4k разрешение");
     synonyms("zl_WINGS", "wings крылья");
     synonyms("zl_CAPE", "fly faces маска");
     synonyms("zl_HAT", "china hat шляпа");
@@ -168,7 +170,7 @@ final class Catalog {
     synonyms("zl_DROP", "item physics предметы");
     synonyms("zl_CHUNKS", "chunk animator чанки");
     synonyms("ambient", "ambience эмбиент эмбиенс день ночь дождь снег погода рассвет закат");
-    synonyms("sky", "sky цвет неба звезды облака");
+    synonyms("sky", "sky цвет неба звезды облака кастомное небо свой цвет rgb");
     synonyms("zl_BRIGHT", "full bright фулбрайт яркость");
     synonyms("noFog", "no fog no render туман");
     synonyms("noFire", "no fire no render огонь горение");

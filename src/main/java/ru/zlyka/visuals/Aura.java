@@ -75,7 +75,7 @@ final class Aura {
         || p.isInvisible()
         || c.getCameraEntity() != p
         || c.options.hudHidden) return;
-    boolean third = !c.options.getPerspective().isFirstPerson();
+    boolean third = Effects.visible(ctx, c, c.getRenderTickCounter().getTickProgress(false));
     if ((!third || (!cfg.halo && !cfg.trail)) && jumps.isEmpty()) return;
     float delta = c.getRenderTickCounter().getTickProgress(false);
     Aura a = new Aura(ctx);

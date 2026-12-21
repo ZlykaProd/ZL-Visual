@@ -114,6 +114,12 @@ public final class ZL implements ClientModInitializer {
           "villages",
           "portals"
         }) bind(id, GLFW.GLFW_KEY_UNKNOWN);
+    Friends.init();
+    ResourceManagerHelper.registerBuiltinResourcePack(
+        id("lite"),
+        FabricLoader.getInstance().getModContainer(MOD).orElseThrow(),
+        Text.literal("ZL Lite • 8x"),
+        ResourcePackActivationType.NORMAL);
     ResourceManagerHelper.registerBuiltinResourcePack(
         id("forge"),
         FabricLoader.getInstance().getModContainer(MOD).orElseThrow(),
@@ -145,7 +151,7 @@ public final class ZL implements ClientModInitializer {
                 Overlay.reticle(g, g.getScaledWindowWidth() / 2, g.getScaledWindowHeight() / 2, c);
             });
     reconnect.register();
-    LOG.info("ZL Visuals 1.6.0 • Fabric 1.21.11");
+    LOG.info("ZL Visuals 1.7.0 • Fabric 1.21.11");
   }
 
   private static void bind(String name, int code) {
@@ -198,6 +204,7 @@ public final class ZL implements ClientModInitializer {
   private static void tick(MinecraftClient c) {
     reconnect.tick(c);
     if (c.world != world) {
+      Friends.clearWorld();
       if (world != null) {
         boolean run = cfg.sprint;
         stop(c);
@@ -212,6 +219,7 @@ public final class ZL implements ClientModInitializer {
       if (world != null) perf.start(c);
     }
     if (world == null || c.player == null) return;
+    Friends.tick(c);
     if (c.currentScreen == null) {
       for (var key : keys.entrySet())
         while (key.getValue().wasPressed()) {
@@ -314,6 +322,7 @@ public final class ZL implements ClientModInitializer {
               note("FPS · " + perf.status());
             }
             case "sky" -> {
+              cfg.customSky = false;
               cfg.sky = (cfg.sky + 1) % 5;
               cfg.save();
               note("Небо · " + Visuals.SKIES[cfg.sky]);

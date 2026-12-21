@@ -301,7 +301,7 @@ final class Overlay {
               c.isInSingleplayer() ? "SOLO" : entry == null ? "—" : entry.getLatency() + " ms";
           int a = cfg.accent();
           box(g, 0, 0, 84, 21, GLASS);
-          logo(g, 5, 4, a);
+          Lobby.mark(g, 6, 1, 19);
           rect(g, 32, 5, 1, 11, 0x33ffffff);
           Face.print(g, "Visuals", 38, 4, 11, true, PAPER);
           int w = (cfg.meter ? 49 : 0) + (cfg.showPing ? 51 : 0) + (cfg.showTps ? 51 : 0);

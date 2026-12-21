@@ -215,7 +215,7 @@ final class Scene {
     float delta = c.getRenderTickCounter().getTickProgress(false);
     var s = new Scene(ctx, Helpers.worldAge + delta);
     var pos = p.getLerpedPos(delta);
-    boolean third = !c.options.getPerspective().isFirstPerson() && !p.isInvisible();
+    boolean third = Effects.visible(ctx, c, delta);
     if (HITBOX.on())
       for (var e : seen)
         if (e.isAlive() && !e.isRemoved() && !e.isInvisibleTo(p) && p.canSee(e)) {
@@ -242,9 +242,11 @@ final class Scene {
       }
     }
     if (third && CAPE.on()) {
-      var head = pos.add(0, p.getStandingEyeHeight(), 0);
-      var f = Vec3d.fromPolar(p.getPitch(), p.headYaw);
-      var side = Vec3d.fromPolar(0, p.headYaw + 90);
+      var head = pos.add(0, p.getEyeHeight(p.getPose()), 0);
+      float yaw =
+          net.minecraft.util.math.MathHelper.lerpAngleDegrees(delta, p.lastHeadYaw, p.headYaw);
+      var f = Vec3d.fromPolar(p.getPitch(delta), yaw);
+      var side = Vec3d.fromPolar(0, yaw + 90);
       var center = head.add(f.multiply(.314));
       for (int i = -1; i <= 1; i += 2)
         s.line(

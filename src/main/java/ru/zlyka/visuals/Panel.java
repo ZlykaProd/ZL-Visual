@@ -479,7 +479,17 @@ final class Panel extends Screen {
               7,
               20,
               v -> cfg.sprintFood = v);
-      case "animations" -> number("Скорость меню", cfg.menuSpeed, 1, 10, v -> cfg.menuSpeed = v);
+      case "animations" -> {
+        number("Скорость меню", cfg.menuSpeed, 1, 10, v -> cfg.menuSpeed = v);
+        option(
+            "Размер меню",
+            cfg.menuScale + " %",
+            d -> cfg.menuScale = cycle(cfg.menuScale / 5, d, 12, 20) * 5);
+        option(
+            "Текстуры",
+            new String[] {"Авто", "1K", "4K"}[cfg.quality],
+            d -> cfg.quality = cycle(cfg.quality, d, 0, 2));
+      }
       case "timers" -> {
         flag("Свои откаты", cfg.showOwnCooldown, () -> cfg.showOwnCooldown = !cfg.showOwnCooldown);
         flag("Таймеры цели", cfg.showEnemyTimers, () -> cfg.showEnemyTimers = !cfg.showEnemyTimers);
@@ -650,11 +660,26 @@ final class Panel extends Screen {
               else Visuals.preview();
             });
       }
-      case "fps" ->
-          option(
-              "Цель FPS",
-              "" + Config.GOALS[cfg.target],
-              d -> cfg.target = cycle(cfg.target, d, 0, Config.GOALS.length - 1));
+      case "fps" -> {
+        option(
+            "Цель FPS",
+            "" + Config.GOALS[cfg.target],
+            d -> cfg.target = cycle(cfg.target, d, 0, Config.GOALS.length - 1));
+        var manager = client.getResourcePackManager();
+        String pack = "zlvisuals:lite";
+        option(
+            "Текстуры Lite 8x",
+            manager.getEnabledIds().contains(pack) ? "Вкл" : "Выкл",
+            d -> {
+              if (manager.getEnabledIds().contains(pack)
+                  ? manager.disable(pack)
+                  : manager.enable(pack)) client.options.refreshResourcePacks(manager);
+            });
+        option(
+            "Эффекты и HUD",
+            new String[] {"Авто", "1K", "4K"}[cfg.quality],
+            d -> cfg.quality = cycle(cfg.quality, d, 0, 2));
+      }
       case "ambient" -> {
         option(
             "Время суток",
@@ -673,7 +698,42 @@ final class Panel extends Screen {
               "Облака",
               cfg.cloudHue == 0 ? "Обычные" : Config.TINTS[cfg.cloudHue - 1],
               d -> cfg.cloudHue = cycle(cfg.cloudHue, d, 0, 5));
-          option("Палитра неба", Visuals.SKIES[cfg.sky], d -> cfg.sky = cycle(cfg.sky, d, 0, 4));
+          option(
+              "Палитра неба",
+              cfg.customSky ? "Свой" : Visuals.SKIES[cfg.sky],
+              d -> {
+                cfg.customSky = false;
+                cfg.sky = cycle(cfg.sky, d, 0, 4);
+              });
+          flag("Свой цвет", cfg.customSky, () -> cfg.customSky = !cfg.customSky);
+          number(
+              "Красный",
+              cfg.red,
+              0,
+              255,
+              v -> {
+                cfg.red = v;
+                cfg.customSky = true;
+              });
+          number(
+              "Зелёный",
+              cfg.green,
+              0,
+              255,
+              v -> {
+                cfg.green = v;
+                cfg.customSky = true;
+              });
+          number(
+              "Синий",
+              cfg.blue,
+              0,
+              255,
+              v -> {
+                cfg.blue = v;
+                cfg.customSky = true;
+              });
+          number("Угол звёзд", cfg.starRotation, 0, 360, v -> cfg.starRotation = v);
           number(
               "Звёзды",
               cfg.stars == 0 ? "Авто" : cfg.stars * 10 + " %",
@@ -689,8 +749,13 @@ final class Panel extends Screen {
             "Сбросить",
             "По умолчанию",
             d -> {
-              if (k.equals("sky")) cfg.sky = cfg.stars = 0;
-              else cfg.light = 0;
+              if (k.equals("sky")) {
+                cfg.customSky = false;
+                cfg.cloudHue = cfg.sky = cfg.stars = cfg.starRotation = 0;
+                cfg.red = 108;
+                cfg.green = 82;
+                cfg.blue = 205;
+              } else cfg.light = 0;
             });
       }
       case "cross" -> {
@@ -825,6 +890,15 @@ final class Panel extends Screen {
             cfg.outlineColor == 0 ? "Как HUD" : Config.TINTS[cfg.outlineColor - 1],
             d -> cfg.outlineColor = cycle(cfg.outlineColor, d, 0, 5));
       }
+      case "zl_AURA" -> {
+        option(
+            "Форма",
+            new String[] {"Лотос", "Реактор", "Руны", "Луна"}[cfg.auraStyle],
+            d -> cfg.auraStyle = cycle(cfg.auraStyle, d, 0, 3));
+        colors("Тема ауры", cfg.auraTheme, v -> cfg.auraTheme = v);
+        number("Радиус", cfg.auraRadius, 6, 22, v -> cfg.auraRadius = v);
+        number("Скорость", cfg.auraSpeed, 0, 10, v -> cfg.auraSpeed = v);
+      }
       case "zl_ORBIT" -> {
         colors("Тема орбит", cfg.orbitTheme, v -> cfg.orbitTheme = v);
         number("Количество", cfg.orbitCount, 1, 6, v -> cfg.orbitCount = v);
@@ -856,9 +930,15 @@ final class Panel extends Screen {
       case "zl_DAMAGE" ->
           number("Время", cfg.damageTime + " т.", cfg.damageTime, 8, 40, v -> cfg.damageTime = v);
       case "zl_CHIME" -> {
-        option("Сигнал", Feedback.SOUNDS[cfg.chime], d -> cfg.chime = cycle(cfg.chime, d, 0, 2));
+        option("Сигнал", Feedback.SOUNDS[cfg.chime], d -> cfg.chime = cycle(cfg.chime, d, 0, 6));
         number("Громкость", cfg.volume, 1, 10, v -> cfg.volume = v);
         option("Прослушать", "Играть", d -> Feedback.play(client));
+        flag("Отдельный крит", cfg.critSound, () -> cfg.critSound = !cfg.critSound);
+        option("Звук крита", Feedback.SOUNDS[cfg.crit], d -> cfg.crit = cycle(cfg.crit, d, 0, 6));
+        number("Громкость крита", cfg.critVol, 1, 10, v -> cfg.critVol = v);
+        option("Пример крита", "Играть", d -> Feedback.play(client, true));
+        option("Свой звук", "Папка WAV", d -> HitAudio.folder());
+        option("Импорт WAV", HitAudio.slot ? "Крит" : "Удар", d -> HitAudio.slot = !HitAudio.slot);
       }
       case "zl_DYNAMIC" -> number("Расширение", cfg.spread, 1, 8, v -> cfg.spread = v);
       case "zl_HEALTH" -> number("Порог", cfg.lowHp + " HP", cfg.lowHp, 2, 16, v -> cfg.lowHp = v);
@@ -1076,6 +1156,17 @@ final class Panel extends Screen {
         label(g, hint, LEFT + 49, top + STEP + 53, 15, false, MUTED);
       }
     }
+    if (rows.get(expandedIndex).key.equals("zl_CHIME")
+        && top + STEP >= TOP
+        && top + STEP < TOP + 4 * STEP)
+      label(
+          g,
+          "Выберите «Импорт WAV» и перетащите файл сюда. PCM 16 бит, до 3 секунд.",
+          LEFT + 19,
+          top + STEP + 72,
+          14,
+          false,
+          MUTED);
     int pos = LEFT + expandedIndex % 2 * COL + 20;
     if (top > TOP) Face.round(g, pos, top - 16, 3, 20, 1, ACCENT);
     for (int j = 0; j < controls.size(); j++) {
@@ -1119,6 +1210,15 @@ final class Panel extends Screen {
           cfg.tone(.07 * j));
     }
     matrix.popMatrix();
+  }
+
+  @Override
+  public void onFilesDropped(java.util.List<java.nio.file.Path> paths) {
+    if (expandedIndex < 0 || !rows.get(expandedIndex).key.equals("zl_CHIME") || paths.size() != 1) {
+      flash("Откройте настройки звука попадания и перенесите один WAV");
+      return;
+    }
+    flash(HitAudio.install(paths.getFirst()));
   }
 
   Panel() {
@@ -1211,9 +1311,14 @@ final class Panel extends Screen {
     return lo + Math.floorMod(v - lo + d, hi - lo + 1);
   }
 
+  static float fit(int width, int height) {
+    float full = Math.min(width * .92f / W, height * .91f / H);
+    return full * Math.max(Math.min(1f, 292f / (full * W)), cfg.menuScale * .01f);
+  }
+
   private void update() {
 
-    zoom = Math.min(Math.min(width * .92f / W, height * .91f / H), .72f);
+    zoom = fit(width, height);
     l = (width - W * zoom) / 2;
     t = (height - H * zoom) / 2;
     rows.clear();
@@ -1410,7 +1515,7 @@ final class Panel extends Screen {
         toggle(
             "Анимации меню",
             cfg.animations,
-            "Карточки и переключатели",
+            "Размер, скорость и качество 4K",
             () -> cfg.animations = !cfg.animations);
         toggle(
             "Счётчик FPS",
@@ -1532,7 +1637,7 @@ final class Panel extends Screen {
         row(
             "Автоподбор FPS",
             perf.status(),
-            "Выключение вернёт исходную графику",
+            "Цель FPS и лёгкие текстуры 8x",
             d -> perf.toggle(client));
         link(
             "Назначить клавиши",
@@ -1567,9 +1672,12 @@ final class Panel extends Screen {
       case 9 -> {
         row(
             "Небо",
-            Visuals.SKIES[cfg.sky],
+            cfg.customSky ? "Свой" : Visuals.SKIES[cfg.sky],
             "Палитра неба и яркость звёзд",
-            d -> cfg.sky = cycle(cfg.sky, d, 0, 4));
+            d -> {
+              cfg.customSky = false;
+              cfg.sky = cycle(cfg.sky, d, 0, 4);
+            });
         row(
             "Свет мира",
             Visuals.LIGHTS[cfg.light],
@@ -2129,12 +2237,7 @@ final class Panel extends Screen {
     rect(g, SIDE - 22, 0, 22, H, 0xfa121624);
     rect(g, SIDE, 0, 1, H, 0xff26262a);
     drawRail(g, x, y);
-    Face.round(g, 19, 14, 43, 38, 12, 0xff272d43);
-    m.pushMatrix();
-    m.translate(25, 24);
-    m.scale(1.38f);
-    Ink.logo(g, 0, 0, ACCENT);
-    m.popMatrix();
+    Lobby.mark(g, 19, 11, 45);
     label(g, "Visuals", 72, 17, 24, true, PAPER);
     label(g, "ИНТЕРФЕЙС", 24, 65, 13, true, SUB);
     label(g, "ИГРА", 24, 187, 13, true, SUB);
@@ -2245,7 +2348,7 @@ final class Panel extends Screen {
     boolean flash = System.nanoTime() < until;
     if (flash) info = notification;
     label(g, Face.clip(info, 590, 14, false), LEFT, 562, 14, false, flash || alert ? WARN : MUTED);
-    label(g, "ZL   /   1.6", 856, 561, 14, true, SUB);
+    label(g, "ZL   /   1.7", 856, 561, 14, true, SUB);
     m.popMatrix();
   }
 }

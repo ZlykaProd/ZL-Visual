@@ -6,8 +6,10 @@ import javax.imageio.ImageIO;
 // java tools/Atlas.java /path/to/Manrope src/main/resources/assets/zlvisuals
 class Atlas {
   public static void main(String[] args) throws Exception {
-    var image = new BufferedImage(1024, 1024, BufferedImage.TYPE_INT_ARGB);
+    int factor = args.length > 2 ? 4 : 1;
+    var image = new BufferedImage(1024 * factor, 1024 * factor, BufferedImage.TYPE_INT_ARGB);
     var g = image.createGraphics();
+    g.scale(factor, factor);
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     g.setRenderingHint(
         RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
@@ -16,7 +18,11 @@ class Atlas {
     for (int i = 32; i < 127; i++) letters.append((char) i);
     for (int i = 0x410; i <= 0x44f; i++) letters.append((char) i);
     letters.append("ёЁ«»…•·–—№×°±ІіЇїЄєҐґ≈♥◆↑↓→←↗↖↙↘");
-    try (var out = new PrintWriter(new File(args[1], "widths.txt"))) {
+    try (var out =
+        new PrintWriter(
+            factor == 1
+                ? new FileOutputStream(new File(args[1], "widths.txt"))
+                : OutputStream.nullOutputStream())) {
       int i = 0;
       for (String name : new String[] {"400Regular", "700Bold"}) {
         Font f =
@@ -142,6 +148,6 @@ class Atlas {
       g.translate(32, 0);
     }
     g.dispose();
-    ImageIO.write(image, "png", new File(args[1], "atlas.png"));
+    ImageIO.write(image, "png", new File(args[1], factor == 1 ? "atlas.png" : "atlas4k.png"));
   }
 }
