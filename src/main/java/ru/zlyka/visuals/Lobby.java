@@ -91,11 +91,7 @@ public final class Lobby {
           h,
           w,
           h,
-          switch (i) {
-            case 0 -> 0xff59dffb;
-            case 1 -> 0xcc8076ff;
-            default -> 0xffff53db;
-          });
+          ZL.cfg == null ? 0xff75dcff : ZL.cfg.tone(i * .32));
     }
     if (list(s)) {
       g.fill(0, 0, w, h, 0x9a080b19);
@@ -111,8 +107,12 @@ public final class Lobby {
     Face.print(g, "Visuals", x + 2 * r, y + r * .24f, r * .94f, true, 0xfff7f8ff);
     Face.print(
         g, "FABRIC    /    1.21.11", x + 2 * r + 1, y + r * 1.28f, r * .31f, true, 0xff9caedd);
-    Face.print(g, "ZL Visuals    1.7.0", 10, s.height - 14, 8, true, 0xffb3bcdd);
+    Face.print(g, "ZL Visuals    1.7.1", 10, s.height - 14, 8, true, 0xffb3bcdd);
     for (var e : s.children()) if (e instanceof Drawable d) d.render(g, mx, my, dt);
+  }
+
+  private static int pastel(int rgb) {
+    return 0xff808080 + ((rgb & 0x00fefefe) >>> 1);
   }
 
   public static boolean button(PressableWidget b, DrawContext g) {
@@ -137,7 +137,7 @@ public final class Lobby {
         w,
         h,
         6,
-        primary ? 0xffd5efff : hot ? 0xff323d61 : b.active ? 0xff202641 : 0xff171b2c);
+        primary ? pastel(accent) : hot ? 0xff323d61 : b.active ? 0xff202641 : 0xff171b2c);
     int color = !b.active ? 0xff77809e : primary ? 0xff121931 : 0xffedf1ff;
     int size = Math.min(home ? 14 : 10, (h + 1) / 2);
     String t = Face.clip(b.getMessage().getString(), w - (home ? 42 : 5), size, true);

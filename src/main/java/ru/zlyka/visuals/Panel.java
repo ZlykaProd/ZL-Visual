@@ -269,7 +269,7 @@ final class Panel extends Screen {
 
   private void theme(int d) {
     cfg.wave = true;
-    cfg.theme = cycle(cfg.theme, d, 0, 6);
+    cfg.theme = cycle(cfg.theme, d, 0, Config.THEMES.length - 1);
   }
 
   private String themeName() {
@@ -367,7 +367,7 @@ final class Panel extends Screen {
     option(
         label,
         value == 0 ? "Как HUD" : Config.THEMES[value - 1],
-        d -> set.accept(cycle(value, d, 0, 7)));
+        d -> set.accept(cycle(value, d, 0, Config.THEMES.length)));
   }
 
   private void reachPreset(int z, IntConsumer change) {
@@ -388,6 +388,29 @@ final class Panel extends Screen {
 
   private int patternFamily = -1, patternIndex;
   private IntConsumer choosePattern;
+
+  private boolean showThemes() {
+    return expandedIndex >= 0 && rows.get(expandedIndex).key.equals("theme")
+        && binding.isEmpty() && System.nanoTime() >= until;
+  }
+
+  private void drawThemes(DrawContext g, double x, double y) {
+    int hot = Themes.tile(x - LEFT, y - 550);
+    int preview = hot >= 0 ? hot : cfg.theme;
+    for (int i = 0; i < Config.THEMES.length; i++) {
+      int sx = LEFT + i % 12 * 46, sy = 550 + i / 12 * 24;
+      boolean selected = cfg.wave && i == cfg.theme;
+      Face.round(g, sx, sy, 42, 20, 6,
+          selected ? PAPER : i == hot ? 0xff9caedd : 0xff262c42);
+      Face.round(g, sx + 1, sy + 1, 40, 18, 5, 0xff14182a);
+      for (int j = 0; j < 9; j++)
+        rect(g, sx + 3 + j * 4, sy + 4, 4, 12, cfg.paint(i, j / 9.));
+    }
+    int px = LEFT + 565;
+    label(g, hot >= 0 ? "Пример" : "Выбрано", px, 550, 13, true, SUB);
+    label(g, hot >= 0 ? Config.THEMES[preview] : themeName(), px, 567, 17, true,
+        hot >= 0 ? cfg.paint(preview, .15) : cfg.accent());
+  }
 
   private boolean paletteVisible() {
     return expandedIndex >= 0
@@ -1878,6 +1901,17 @@ final class Panel extends Screen {
       tab(13);
       return true;
     }
+    if (showThemes() && click.button() == 0) {
+      int tile = Themes.tile(x - LEFT, y - 550);
+      if (tile >= 0) {
+        cfg.theme = tile;
+        cfg.wave = true;
+        click();
+        cfg.save();
+        update();
+        return true;
+      }
+    }
     int pick = swatch(x, y);
     if (pick >= 0 && click.button() == 0) {
       choosePattern.accept(pick);
@@ -2321,6 +2355,11 @@ final class Panel extends Screen {
       Face.round(g, 949, TOP + (418 - th) * offset / maxScroll(), 4, th, 2, ACCENT);
     }
     rect(g, LEFT, 540, 704, 1, 0xff303036);
+    if (showThemes()) {
+      drawThemes(g, x, y);
+      m.popMatrix();
+      return;
+    }
     if (paletteVisible()) {
       drawPalette(g, x, y);
       m.popMatrix();

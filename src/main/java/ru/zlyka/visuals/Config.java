@@ -231,9 +231,7 @@ final class Config {
     return c;
   }
 
-  static final String[] THEMES = {
-    "Радуга", "Аврора", "Сакура", "Океан", "Лайм", "Лёд", "Свой цвет"
-  };
+  static final String[] THEMES = Themes.NAMES;
   int theme,
       trailTheme,
       haloTheme,
@@ -246,16 +244,8 @@ final class Config {
       shiftCharge = 90;
   boolean snap = true, animations = true;
   int magnetic = 6, trailGlow = 10, haloGlow = 10, ringGlow = 10;
-  private static final float[] hues = {0, .60f, .91f, .54f, .29f, .53f};
-
   int paint(int style, double phase) {
-    if (style == 6) return COLORS[tint];
-    if (style == 0) return java.awt.Color.HSBtoRGB((float) (phase - Math.floor(phase)), .57f, 1);
-
-    return java.awt.Color.HSBtoRGB(
-        hues[style] + (float) Math.sin(phase * 6.283) * (style == 1 ? .17f : .065f),
-        style == 5 ? .16f : .54f,
-        1);
+    return Themes.paint(style, phase, COLORS[tint]);
   }
 
   void validate() {
@@ -301,10 +291,10 @@ final class Config {
     worldTime = Math.clamp(worldTime, 0, 4);
     weather = Math.clamp(weather, 0, 3);
     season = Math.clamp(season, 0, 3);
-    hatTheme = Math.clamp(hatTheme, 0, 7);
+    hatTheme = Math.clamp(hatTheme, 0, THEMES.length);
     hatSize = Math.clamp(hatSize, 4, 12);
-    hitTheme = Math.clamp(hitTheme, 0, 7);
-    hitboxTheme = Math.clamp(hitboxTheme, 0, 7);
+    hitTheme = Math.clamp(hitTheme, 0, THEMES.length);
+    hitboxTheme = Math.clamp(hitboxTheme, 0, THEMES.length);
     regionSize = Math.clamp(regionSize, 0, 32);
     swingR = Math.clamp(swingR, -90, 90);
     swingL = Math.clamp(swingL, -90, 90);
@@ -343,11 +333,11 @@ final class Config {
     wingsSize = Math.clamp(wingsSize, 5, 18);
     orbitSize = Math.clamp(orbitSize, 5, 18);
     focusSize = Math.clamp(focusSize, 5, 18);
-    wingsTheme = Math.clamp(wingsTheme, 0, 7);
-    orbitTheme = Math.clamp(orbitTheme, 0, 7);
-    stepTheme = Math.clamp(stepTheme, 0, 7);
-    sparkTheme = Math.clamp(sparkTheme, 0, 7);
-    focusTheme = Math.clamp(focusTheme, 0, 7);
+    wingsTheme = Math.clamp(wingsTheme, 0, THEMES.length);
+    orbitTheme = Math.clamp(orbitTheme, 0, THEMES.length);
+    stepTheme = Math.clamp(stepTheme, 0, THEMES.length);
+    sparkTheme = Math.clamp(sparkTheme, 0, THEMES.length);
+    focusTheme = Math.clamp(focusTheme, 0, THEMES.length);
     orbitCount = Math.clamp(orbitCount, 1, 6);
     stepLife = Math.clamp(stepLife, 8, 80);
     sparkCount = Math.clamp(sparkCount, 4, 32);
@@ -366,7 +356,7 @@ final class Config {
     auraStyle = Math.clamp(auraStyle, 0, 3);
     auraRadius = Math.clamp(auraRadius, 6, 22);
     auraSpeed = Math.clamp(auraSpeed, 0, 10);
-    auraTheme = Math.clamp(auraTheme, 0, 7);
+    auraTheme = Math.clamp(auraTheme, 0, THEMES.length);
     hudStyle = Math.clamp(hudStyle, 0, 2);
     clockMode = Math.clamp(clockMode, 0, 2);
     spread = Math.clamp(spread, 1, 8);
@@ -391,10 +381,10 @@ final class Config {
     trailGlow = Math.clamp(trailGlow, 1, 10);
     haloGlow = Math.clamp(haloGlow, 1, 10);
     ringGlow = Math.clamp(ringGlow, 1, 10);
-    theme = Math.clamp(theme, 0, 6);
-    trailTheme = Math.clamp(trailTheme, 0, 7);
-    ringTheme = Math.clamp(ringTheme, 0, 7);
-    haloTheme = Math.clamp(haloTheme, 0, 7);
+    theme = Math.clamp(theme, 0, THEMES.length - 1);
+    trailTheme = Math.clamp(trailTheme, 0, THEMES.length);
+    ringTheme = Math.clamp(ringTheme, 0, THEMES.length);
+    haloTheme = Math.clamp(haloTheme, 0, THEMES.length);
     haloSize = Math.clamp(haloSize, 18, 65);
     haloHeight = Math.clamp(haloHeight, 12, 65);
     trailWidth = Math.clamp(trailWidth, 2, 14);
