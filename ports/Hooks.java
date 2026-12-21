@@ -95,15 +95,15 @@ abstract class WingsFx {
 abstract class HandsFx {
   @Inject(method="submitArmWithItem",at=@At("HEAD"))
   private void zl$move(
-      PlayerRenderState p,FirstPersonHandsAndItemsRenderState hands, // FABRIC
-      net.minecraft.client.player.AbstractClientPlayer p, // FORGE
+      PlayerRenderState p,FirstPersonHandsAndItemsRenderState hands, // MC263
+      net.minecraft.client.player.AbstractClientPlayer p, // PRE263
       float dt,float pitch,InteractionHand hand,float swing,ItemStack item,float equip,
       PoseStack pose,SubmitNodeCollector out,int light,CallbackInfo ci){ Port.hand(pose,hand); }
 
   @Inject(method="submitArmWithItem",at=@At("RETURN"))
   private void zl$restore(
-      PlayerRenderState p,FirstPersonHandsAndItemsRenderState hands, // FABRIC
-      net.minecraft.client.player.AbstractClientPlayer p, // FORGE
+      PlayerRenderState p,FirstPersonHandsAndItemsRenderState hands, // MC263
+      net.minecraft.client.player.AbstractClientPlayer p, // PRE263
       float dt,float pitch,InteractionHand hand,float swing,ItemStack item,float equip,
       PoseStack pose,SubmitNodeCollector out,int light,CallbackInfo ci){ pose.popPose(); }
 }

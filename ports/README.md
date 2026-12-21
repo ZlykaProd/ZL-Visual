@@ -4,12 +4,21 @@
 
 | Профиль | Что установить |
 | --- | --- |
+| Minecraft 26.2 | Java 25, [Fabric Loader 0.20.1](https://fabricmc.net/use/installer/), [Fabric API 0.161.2+26.2](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.161.2+26.2/fabric-api-0.161.2+26.2.jar), [ZL Visuals для Fabric 26.2](https://github.com/ZlykaProd/ZL-Visual/raw/refs/heads/main/dist/ZL-Visuals-1.7.1-preview.1-fabric-26.2.jar) |
 | Minecraft 26.3 | Java 25, [Fabric Loader 0.20.1](https://fabricmc.net/use/installer/), [Fabric API 0.170.0+26.3](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.170.0+26.3/fabric-api-0.170.0+26.3.jar), [ZL Visuals для Fabric 26.3](https://github.com/ZlykaProd/ZL-Visual/raw/refs/heads/main/dist/ZL-Visuals-1.7.1-preview.1-fabric-26.3.jar) |
 | Minecraft 1.21.11 | Java 21, [Forge 61.2.6](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.21.11.html), [ZL Visuals для Forge](https://github.com/ZlykaProd/ZL-Visual/raw/refs/heads/main/dist/ZL-Visuals-1.7.1-preview.1-forge-1.21.11.jar) |
 
 Положите JAR в `mods` выбранного профиля. Для Fabric туда же положите Fabric API. Запустите игру и в мире нажмите правый Shift. Облегчённые текстуры [ZL-Lite-8x.zip](https://github.com/ZlykaProd/ZL-Visual/raw/refs/heads/main/dist/ZL-Lite-8x.zip) можно положить в `resourcepacks` и включить в стандартных настройках Minecraft. Архив содержит 20 текстур и не требует распаковки.
 
-![Темы в клиенте Fabric 26.3](../docs/preview26-panel.png)
+### Переход на Fabric 26.2
+
+Скопируйте `config/zlvisuals/preview.properties` из профиля 26.3 в профиль 26.2, если хотите перенести оформление и список друзей. В 26.2 для клавиш используются отдельные записи `key.glfw.*`. Назначьте бинды заново через плюс справа от параметра. Записи клавиш для 26.3 сохранятся. Свои звуки можно перенести вместе с папкой `config/zlvisuals/sounds`.
+
+![Палитра и назначение клавиши в Fabric 26.2](../docs/preview262-panel.png)
+
+![Крылья и HUD в одиночном мире Fabric 26.2](../docs/preview262-wings.png)
+
+[Палитра в 26.3](../docs/preview26-panel.png)
 
 ## Управление
 
@@ -36,10 +45,19 @@ python3 ports/deps.py ports/build/deps
 python3 ports/build.py ports/build/deps
 ```
 
-Первая команда скачивает клиентские зависимости в локальный кэш и применяет официальные имена к 1.21.11. Вторая собирает два JAR и ZIP в `ports/build`. Файлы игры и зависимости не включаются в мод. Для Forge используется целевой формат классов Java 21, для Fabric 26.3 используется Java 25.
+Первая команда скачивает клиентские зависимости в локальный кэш и применяет официальные имена к 1.21.11. Вторая собирает три JAR и ZIP в `ports/build`. Файлы игры и зависимости не включаются в мод. Для Forge используется целевой формат классов Java 21, для Fabric 26.2 и 26.3 используется Java 25.
 
-Исходники обоих вариантов общие. Сценарий сборки адаптирует различия в API, подключает отрисовку текста, темы и обработку WAV из основной версии. Строки с пометками FORGE и FABRIC относятся только к одному варианту. Verify проверяет все 16 подключений к классам игры для каждого JAR, включая имена, типы параметров, возвращаемые значения и статические методы.
+Чтобы собрать только Fabric 26.2, укажите цель в обеих командах.
+
+```sh
+python3 ports/deps.py ports/build/deps fabric-26.2
+python3 ports/build.py ports/build/deps fabric-26.2
+```
+
+Исходники трёх вариантов общие. Сценарий сборки адаптирует различия в API, подключает отрисовку текста, темы и обработку WAV из основной версии. Пометки FORGE и FABRIC выбирают загрузчик, PRE263 и MC263 выбирают версию рендерера. Verify проверяет все 16 подключений к классам игры для каждого JAR, включая имена, типы параметров, возвращаемые значения и статические методы.
 
 ## Проверки Preview 1
 
-Оба клиента запускались без входа в аккаунт, с программной отрисовкой OpenGL. Тестовый сценарий открывал главное меню и панель настроек и сохранял кадры. [Fabric 26.3](../docs/preview26.png) · [Forge 1.21.11](../docs/preview-forge.png). В итоговые JAR сценарий не входит. Игру в мире, сетевое взаимодействие и воспроизведение звука в этих двух версиях отдельно не проверяли.
+В Fabric 26.2 с Loader 0.20.1, Fabric API 0.161.2+26.2 и Java 25 тестовый сценарий создал одиночный мир, открыл меню через правый Shift, выбрал тему «Космос» и проверил запись бинда в файл. В этом же мире проверены HUD, нимб, аура и освещение крыльев [сзади](../docs/preview262-wings.png) и [спереди](../docs/preview262-front.png). Частота кадров на снимках относится к программной отрисовке в тестовой среде. Звук и игру на внешнем сервере не проверяли.
+
+Клиенты Fabric 26.3 и Forge 1.21.11 запускались без входа в аккаунт, с программной отрисовкой OpenGL. Тестовый сценарий открывал главное меню и панель настроек и сохранял кадры. [Fabric 26.3](../docs/preview26.png) · [Forge 1.21.11](../docs/preview-forge.png). В итоговые JAR сценарий не входит. Игру в мире, сетевое взаимодействие и воспроизведение звука в этих двух версиях отдельно не проверяли.

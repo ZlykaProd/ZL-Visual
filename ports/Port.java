@@ -295,8 +295,8 @@ public final class Port {
   static int skyColor(){return 0xff000000|v[17]<<16|v[18]<<8|v[19];}
   public static void sky(SkyRenderState state){
     if(v[16]==1){
-      state.skyColor=new org.joml.Vector3f(v[17]/255f,v[18]/255f,v[19]/255f); // FABRIC
-      state.skyColor=skyColor(); // FORGE
+      state.skyColor=new org.joml.Vector3f(v[17]/255f,v[18]/255f,v[19]/255f); // MC263
+      state.skyColor=skyColor(); // PRE263
     }
     if(v[20]>0)state.starBrightness=(v[20]-1)*.1f;
   }
@@ -337,11 +337,19 @@ public final class Port {
     }
   }
   private static void quad(PoseStack.Pose mat,VertexConsumer buf,int tile,boolean flat,int base,int end){
-    for(int n=0;n<4;n++){
+    // Quad axes in camera space. Mirroring a wing or switching F5 view can
+    // reverse its winding. Keep the front lit without mirroring the pattern.
+    var m=mat.pose();
+    var uAxis=m.getColumn(0,new org.joml.Vector3f());
+    var vAxis=m.getColumn(flat?2:1,new org.joml.Vector3f());
+    if(!flat)vAxis.negate();
+    boolean reverse=uAxis.cross(vAxis).dot(m.m30(),m.m31(),m.m32())>0;
+    for(int step=0;step<4;step++){
+      int n=reverse?(4-step)%4:step;
       int i=n==1||n==2?1:0,j=n/2;
       float u=(tile%4+.004f+i*.992f)/4, w=(tile/4+.004f+j*.992f)/4;
       buf.addVertex(mat,flat?i*2-1:i*1.48f,flat?0:.86f-j*1.72f+i*.08f,flat?j*2-1:0)
-          .setColor(i==0?base:end).setUv(u,w).setOverlay(655360).setLight(15728880).setNormal(mat,0,1,0);
+          .setColor(i==0?base:end).setUv(u,w).setOverlay(655360).setLight(15728880).setNormal(0,1,0);
     }
   }
   private static boolean list(Screen s){return s instanceof SelectWorldScreen||s instanceof JoinMultiplayerScreen;}
