@@ -168,7 +168,7 @@ final class Config {
           var t = new Tile();
           t.hidden =
               switch (k) {
-                case "MEDIA", "NEAR", "SESSION", "PORTAL", "HELD", "BINDS", "COMPASS" -> true;
+                case "INSPECT", "LIGHTS", "FRAMES", "BOW", "MEDIA", "NEAR", "SESSION", "PORTAL", "HELD", "BINDS", "COMPASS" -> true;
                 default -> false;
               };
           return t;

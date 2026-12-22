@@ -130,7 +130,7 @@ final class Panel extends Screen {
 
   static final String[] SHAPES = {"Обычный", "Крест", "Точка", "Крест •", "Т-форма"};
   private int ACCENT;
-  private static final int DARK = 0xf60c0e18, SHADE = 0xff191e2e;
+  private static final int DARK = 0xfc0d1017, SHADE = 0xff191d27;
   private static final int W = 964,
       H = 604,
       SIDE = 204,
@@ -1735,7 +1735,11 @@ final class Panel extends Screen {
           "Координаты в другом измерении",
           "Активные модули с биндом",
           "Ближайший видимый динамит",
-          "Фоновая музыка Minecraft"
+          "Фоновая музыка Minecraft",
+          "Блок, координаты и дистанция до прицела",
+          "Уровни света неба и блоков под ногами",
+          "Частота кадров за последние 6 секунд",
+          "Сила выстрела при натяжении лука"
         };
         for (var p : LayoutScreen.Part.values()) {
 
@@ -1844,7 +1848,7 @@ final class Panel extends Screen {
       slot -= optionRows();
     }
     int i = slot * 2 + col;
-    return i < rows.size() && hit(x, y, LEFT + col * COL, TOP + row * STEP, COL - 14, STEP - 14)
+    return i < rows.size() && hit(x, y, LEFT + col * COL, TOP + row * STEP, COL - 14, STEP - 8)
         ? i
         : -1;
   }
@@ -1898,7 +1902,15 @@ final class Panel extends Screen {
       return true;
     }
     if (hit(x, y, 477, 16, 112, 38)) {
-      tab(13);
+      choose(13, 0);
+      return true;
+    }
+    if (hit(x, y, 429, 16, 40, 38)) {
+      choose(13, 3);
+      return true;
+    }
+    if (hit(x, y, 381, 16, 40, 38)) {
+      choose(13, 1);
       return true;
     }
     if (showThemes() && click.button() == 0) {
@@ -1973,6 +1985,11 @@ final class Panel extends Screen {
       focus = -1;
       Row item = rows.get(row);
       double at = y - TOP - STEP * (visual(row) - offset);
+      if (!item.key.isEmpty() && click.button() == 1) {
+        open(row);
+        click();
+        return true;
+      }
       if ((searching() || tab == 13) && at >= 38 && at < 65) {
         click();
         locate(item);
@@ -2134,7 +2151,12 @@ final class Panel extends Screen {
       Face.round(g, x - 1, y - 1, w + 2, 101, 16, GlowMesh.alpha(ACCENT, .65));
     float highlight = smooth(highlights.getOrDefault(item.name, 0f), hot ? 1f : 0f);
     highlights.put(item.name, highlight);
+    boolean live = Boolean.TRUE.equals(item.toggle);
+    if (i != expandedIndex)
+      Face.round(g, x - 1, y - 1, w + 2, 101, 16, live ? GlowMesh.alpha(ACCENT, .32) : 0xff282e3a);
     Face.round(g, x, y, w, 99, 15, SHADE);
+    if (live || i == expandedIndex)
+      Face.round(g, x, y, w, 99, 15, GlowMesh.alpha(ACCENT, .068));
     if (highlight > .015f) {
       Face.round(g, x, y, w, 99, 15, GlowMesh.alpha(ACCENT, .075 * highlight));
       int size = Math.round(36 * highlight);
@@ -2160,7 +2182,13 @@ final class Panel extends Screen {
       Face.round(g, right - span, y + 17, span, 29, 9, 0x15000000 | (ACCENT & 0xffffff));
       label(g, v, right - span + 10, y + 23, 15, true, ACCENT);
     }
-    label(g, Face.clip(item.name, w - 46 - span, 18, true), x + 18, y + 21, 18, true, PAPER);
+    int symbol = 6;
+    for (int slot = 0; slot < NAV.length; slot++)
+      if (NAV[slot] == Catalog.parent(item.place.section())) symbol = ICONS[slot];
+    Face.round(g, x + 13, y + 12, 31, 31, 10, GlowMesh.alpha(ACCENT, .14));
+    Face.icon(g, symbol, x + 18, y + 17, 21, ACCENT);
+    int size = Face.measure(item.name, 17, true) > w - 75 - span ? 15 : 17;
+    label(g, Face.clip(item.name, w - 75 - span, size, true), x + 53, y + 16, size, true, PAPER);
     boolean route = searching() || tab == 13;
     if (route) {
       Face.icon(g, 13, x + 15, y + 41, 19, ACCENT);
@@ -2170,7 +2198,8 @@ final class Panel extends Screen {
     if (!item.key.isEmpty()) {
       if (!route)
         label(g, Face.clip(item.hint, w - 36, 14, false), x + 18, y + 44, 14, false, MUTED);
-      Face.round(g, x + 12, y + 67, w - 24, 26, 8, 0x0effffff);
+      rect(g, x + 16, y + 65, w - 32, 1, 0x16ffffff);
+      Face.round(g, x + 12, y + 68, 122, 25, 8, GlowMesh.alpha(ACCENT, hot ? .19 : .08));
       Face.icon(g, 6, x + 18, y + 70, 19, ACCENT);
       label(g, i == expandedIndex ? "Свернуть" : "Настройки", x + 44, y + 71, 14, true, ACCENT);
       star(g, right - 16, y + 73, cfg.favorites.contains(item.name));
@@ -2265,14 +2294,16 @@ final class Panel extends Screen {
       return;
     }
     Face.round(g, -7, -3, W + 14, H + 15, 28, 0x40000000);
-    Face.round(g, -2, -2, W + 4, H + 4, 23, 0xff333337);
+    Face.round(g, -2, -2, W + 4, H + 4, 23, GlowMesh.alpha(ACCENT, .38));
     Face.round(g, 0, 0, W, H, 21, DARK);
-    Face.round(g, 0, 0, SIDE, H, 21, 0xfa121624);
-    rect(g, SIDE - 22, 0, 22, H, 0xfa121624);
+    Face.round(g, 0, 0, SIDE, H, 21, 0xff141923);
+    rect(g, SIDE - 22, 0, 22, H, 0xff141923);
     rect(g, SIDE, 0, 1, H, 0xff26262a);
     drawRail(g, x, y);
     Lobby.mark(g, 19, 11, 45);
     label(g, "Visuals", 72, 17, 24, true, PAPER);
+    Face.round(g, 157, 21, 33, 20, 7, GlowMesh.alpha(ACCENT, .14));
+    label(g, "1.8", 164, 23, 12, true, ACCENT);
     label(g, "ИНТЕРФЕЙС", 24, 65, 13, true, SUB);
     label(g, "ИГРА", 24, 187, 13, true, SUB);
     label(g, "ВИЗУАЛ", 24, 341, 13, true, SUB);
@@ -2294,17 +2325,31 @@ final class Panel extends Screen {
     Face.round(g, 477, 16, 112, 38, 12, tab == 13 ? 0xff343b50 : 0xff222738);
     star(g, 486, 28, true);
     label(g, "Избранное", 505, 26, 14, true, tab == 13 ? ACCENT : PAPER);
-    label(g, query.isBlank() ? TABS[tab] : "Поиск  ·  " + rows.size(), LEFT, 21, 23, true, PAPER);
-    if (tab == 1 && query.isBlank()) {
-      Face.round(g, 408, 11, 58, 48, 12, 0xff24252c);
+    label(g, query.isBlank() ? TABS[tab] : "Поиск  ·  " + rows.size(), LEFT, 21, 20, true, PAPER);
+    for (int q = 0; q < 2; q++) {
+      int xx = 381 + q * 48;
+      boolean here = tab == 13 && group == (q == 0 ? 1 : 3);
+      Face.round(g, xx, 16, 40, 38, 12, here || hit(x,y,xx,16,40,38) ? 0xff354157 : 0xff202633);
+      if (q == 0) {
+        Face.round(g, xx + 8, 29, 24, 12, 6, ACCENT);
+        Face.round(g, xx + 21, 31, 8, 8, 4, PAPER);
+      } else {
+        Face.round(g, xx + 10, 25, 20, 20, 10, PAPER);
+        Face.round(g, xx + 12, 27, 16, 16, 8, DARK);
+        rect(g, xx + 19, 29, 2, 7, PAPER);
+        rect(g, xx + 19, 34, 6, 2, PAPER);
+      }
+    }
+    if (tab == 1 && query.isBlank() && chips.stream().mapToInt(s -> Math.round(Face.measure(s,15,true))+34).sum() < 648) {
+      Face.round(g, 897, 64, 42, 42, 12, 0xff24252c);
       m.pushMatrix();
-      m.translate(437, 35);
+      m.translate(918, 85);
       m.scale(2f);
       Overlay.reticle(g, 0, 0, null);
       m.popMatrix();
     }
-    Face.round(g, 602, 16, 286, 38, 12, typing ? ACCENT : 0xff242429);
-    Face.round(g, 603, 17, 284, 36, 11, 0xff1d1d22);
+    Face.round(g, 602, 16, 286, 38, 12, typing ? ACCENT : 0xff303746);
+    Face.round(g, 603, 17, 284, 36, 11, 0xff151a24);
     Face.icon(g, 11, 614, 23, 23, typing ? ACCENT : SUB);
     String q = naming ? draft : query;
     while (Face.measure(q, 16, false) > 199) q = q.substring(1);
@@ -2323,11 +2368,11 @@ final class Panel extends Screen {
     if (!query.isEmpty()) Face.icon(g, 12, 855, 24, 21, SUB);
     Face.icon(g, 12, 911, 20, 30, closeAt(x, y) ? ACCENT : MUTED);
     m.pushMatrix();
-    m.translate(0, 5 * intro * intro);
+    m.translate(0, 14 * intro * intro);
     for (int i = 0; i < rows.size(); i++) {
       int line = visual(i) - offset;
       if (line >= 0 && line < 4) {
-        int delay = Math.round((line * 1.6f + (i % 2) * 2) * intro * intro);
+        int delay = Math.round((line * 3f + (i % 2) * 5 + 6) * intro * intro);
         card(g, i, LEFT + COL * (i % 2) + delay, TOP + STEP * line, hover == i);
       }
     }
@@ -2372,6 +2417,8 @@ final class Panel extends Screen {
             : tab == 5
                 ? "ЛКМ выбрать    •    ПКМ удалить"
                 : "Tab   Разделы       Ctrl + Tab   Подгруппы       Ctrl + F   Поиск";
+    if (!alert && hit(x,y,381,16,40,38)) info = "Включённые модули";
+    if (!alert && hit(x,y,429,16,40,38)) info = "Недавно открытые модули";
     if (hover >= 0 && hover < rows.size() && !alert) {
       info = rows.get(hover).hint;
       if (!rows.get(hover).key.isEmpty()

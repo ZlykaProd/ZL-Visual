@@ -32,7 +32,11 @@ final class LayoutScreen extends Screen {
     PORTAL("Портал", 134, 20, 7, 404),
     BINDS("Бинды", 125, 78, -7, 181),
     TNT("Таймер TNT", 108, 23, 0, 126),
-    MEDIA("Музыка", 148, 24, 0, 154);
+    MEDIA("Музыка", 148, 24, 0, 154),
+    INSPECT("Дальномер", 148, 34, 0, 185),
+    LIGHTS("Освещение", 130, 23, 7, 429),
+    FRAMES("График FPS", 128, 40, 7, 95),
+    BOW("Натяжение", 100, 25, 0, 225);
     boolean shown;
     private long enter;
     private boolean previous;

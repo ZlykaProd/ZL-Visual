@@ -70,6 +70,8 @@ final class Overlay {
   private final List<String> details = new ArrayList<>(4);
 
   private final float[] speeds = new float[100];
+  private final int[] fps = new int[60];
+  private int frame;
   private int index, notifyTicks;
   private String message = "";
   private static final java.time.format.DateTimeFormatter TIME =
@@ -90,7 +92,8 @@ final class Overlay {
     Feedback.reset();
     Effects.reset();
     java.util.Arrays.fill(speeds, 0);
-    index = notifyTicks = 0;
+    index = notifyTicks = frame = 0;
+    Arrays.fill(fps, 0);
 
     warned = false;
     Arrays.fill(supplies, 0);
@@ -131,6 +134,10 @@ final class Overlay {
     index = (index + 1) % speeds.length;
     if (notifyTicks > 0) notifyTicks--;
     extraHud.tick(c);
+    if (!FRAMES.tile().hidden && me.age % 2 == 0) {
+      fps[frame] = c.getCurrentFps();
+      frame = (frame + 1) % fps.length;
+    }
     inventory(me);
     initial.keySet().retainAll(own.keySet());
     if (me.getStatusEffects().isEmpty()) durations.clear();
@@ -232,6 +239,53 @@ final class Overlay {
     for (var part : LayoutScreen.Part.values()) part.frame();
     if (c.currentScreen == null) Feedback.draw(g, c);
     extraHud.draw(g, c);
+    FRAMES.draw(g, () -> {
+      box(g, 0, 0, 128, 40, GLASS);
+      text(g, "FPS", 6, 4, MUTED);
+      end(g, Integer.toString(c.getCurrentFps()), 122, 4, PAPER);
+      int peak = 30;
+      for (int n : fps) peak = Math.max(peak, n);
+      for (int i = 0; i < fps.length; i++) {
+        int h = Math.round(fps[(frame + i) % fps.length] * 18f / peak);
+        rect(g, 4 + 2 * i, 35 - h, 2, h + 1, cfg.tone(i / 60.));
+      }
+    });
+    LIGHTS.draw(g, () -> {
+      box(g, 0, 0, 130, 23, GLASS);
+      var at = p.getBlockPos();
+      int sky = c.world.getLightLevel(net.minecraft.world.LightType.SKY, at);
+      int block = c.world.getLightLevel(net.minecraft.world.LightType.BLOCK, at);
+      text(g, "Небо  " + sky, 7, 6, PAPER);
+      end(g, "Блоки  " + block, 123, 6, block == 0 ? WARN : cfg.accent());
+    });
+    boolean editHud = c.currentScreen != null;
+    var hitPoint = c.crosshairTarget;
+    boolean aimed = hitPoint != null && hitPoint.getType() != net.minecraft.util.hit.HitResult.Type.MISS;
+    if (editHud || aimed) INSPECT.draw(g, () -> {
+      box(g, 0, 0, 148, 34, GLASS);
+      String name = "Дальномер", pos = "Наведите на блок или цель";
+      if (aimed) {
+        if (hitPoint instanceof net.minecraft.util.hit.BlockHitResult b) {
+          var at = b.getBlockPos();
+          name = c.world.getBlockState(at).getBlock().getName().getString();
+          pos = Views.stream() ? "Координаты скрыты" : at.getX() + "  " + at.getY() + "  " + at.getZ();
+        } else {
+          name = "Сущность";
+          pos = "До точки попадания";
+        }
+        end(g, Math.round(p.getEyePos().distanceTo(hitPoint.getPos()) * 100) / 100f + " м", 142, 5, cfg.accent());
+      }
+      text(g, fit(name, 86), 6, 5, PAPER);
+      text(g, fit(pos, 136), 6, 18, MUTED);
+    });
+    if (editHud || p.isUsingItem() && p.getActiveItem().isOf(Items.BOW)) BOW.draw(g, () -> {
+      float power = net.minecraft.item.BowItem.getPullProgress(p.getItemUseTime());
+      box(g, 0, 0, 100, 25, GLASS);
+      text(g, "Лук", 6, 3, PAPER);
+      end(g, Math.round(power * 100) + "%", 94, 3, cfg.accent());
+      rect(g, 6, 17, 88, 3, 0x40ffffff);
+      rect(g, 6, 17, Math.round(88 * power), 3, cfg.accent());
+    });
     GRAPH.draw(
         g,
         () -> {

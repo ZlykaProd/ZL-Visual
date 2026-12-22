@@ -2,7 +2,13 @@
 
 Клиентский мод для **Minecraft Java 1.21.11** на Fabric. Меню открывается **правым Shift** в игре. Интерфейс на русском языке.
 
-**[Скачать ZL Visuals 1.7.1 для 1.21.11](https://github.com/ZlykaProd/ZL-Visual/raw/refs/heads/main/dist/ZL-Visuals-1.7.1-mc1.21.11.jar)**  ·  [Проверить SHA-256](dist/SHA256SUMS.txt)  ·  [Сборки GitHub Actions](https://github.com/ZlykaProd/ZL-Visual/actions/workflows/build.yml)
+**[Скачать ZL Visuals 1.8.0 для 1.21.11](https://github.com/ZlykaProd/ZL-Visual/raw/refs/heads/main/dist/ZL-Visuals-1.8.0-mc1.21.11.jar)**  ·  [Проверить SHA-256](dist/SHA256SUMS.txt)  ·  [Сборки GitHub Actions](https://github.com/ZlykaProd/ZL-Visual/actions/workflows/build.yml)
+
+### Обновление 1.8.0
+
+![Меню ZL Visuals](docs/menu-1.8.png)
+
+Вверху меню переключатель открывает включённые модули, часы — недавние. ПКМ по модулю раскрывает настройки. В разделе «Виджеты HUD» появились дальномер, график FPS, уровни освещения и сила выстрела из лука. Все четыре по умолчанию выключены. Размещение меняется в чате или редакторе HUD.
 
 ### Предварительные версии Fabric и Forge
 

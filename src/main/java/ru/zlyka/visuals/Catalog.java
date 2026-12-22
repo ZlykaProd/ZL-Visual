@@ -46,10 +46,10 @@ final class Catalog {
     group(0, "Тема и меню", "editor theme animations WINDOWS");
     group(0, "Игровой HUD", "MOTION NOTICES styled gauges meter SCORE");
     group(10, "Статус", "tileBRAND tileCLOCK tileSESSION tileGRAPH tilePOSITION tileKEYS");
-    group(10, "Бой", "tileTARGET tileARMOR tilePOTIONS tileCOOLDOWNS tileTNT tileNEAR");
+    group(10, "Бой", "tileTARGET tileARMOR tilePOTIONS tileCOOLDOWNS tileTNT tileNEAR tileBOW");
     group(10, "Предметы", "tileBAG tileSUPPLIES tileHELD tileMEAL");
-    group(10, "Навигация", "tileROUTE tileCOMPASS tilePORTAL");
-    group(10, "Прочее", "tileMODES tileBINDS tileMEDIA");
+    group(10, "Навигация", "tileROUTE tileCOMPASS tilePORTAL tileINSPECT tileLIGHTS");
+    group(10, "Прочее", "tileMODES tileBINDS tileMEDIA tileFRAMES");
 
     group(1, "Прицел", "cross charge DYNAMIC AIM MARKER");
     group(1, "Цель", "hud HP FOCUS HITBOX timers");
@@ -100,7 +100,7 @@ final class Catalog {
     synonyms("tileARMOR", "armor броня");
     synonyms("tileNEAR", "nearest near ближайшие игроки");
     synonyms("tileTARGET", "target hud таргет худ цель поворот головы портрет масштаб частей");
-    synonyms("tileMEDIA", "music музыка плеер");
+    synonyms("tileMEDIA tileFRAMES", "music музыка плеер");
     synonyms("tileTNT", "динамит tnt timer");
     synonyms("hud", "target hud таргет худ противник цель хп hp здоровье врага");
     synonyms("timers", "таймеры противника cooldowns кулдауны откаты эффекты");

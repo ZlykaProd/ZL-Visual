@@ -136,6 +136,10 @@
   "key.zlvisuals.zl_timer": "Timer",
   "key.zlvisuals.zl_command": "Command draft",
   "key.zlvisuals.zl_music": "Music control",
+  "key.zlvisuals.tileinspect": "Rangefinder HUD",
+  "key.zlvisuals.tilelights": "Light meter HUD",
+  "key.zlvisuals.tileframes": "FPS graph HUD",
+  "key.zlvisuals.tilebow": "Bow charge HUD",
   "key.zlvisuals.tilemedia": "Music HUD",
   "key.zlvisuals.zl_chunks": "Chunk fade",
   "key.zlvisuals.zl_pearl": "Pearl camera"

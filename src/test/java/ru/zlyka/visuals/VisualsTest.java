@@ -66,14 +66,14 @@ final class VisualsTest {
   void everyHudTileHasAUniquePosition() {
     var order = new HashSet<Integer>();
     for (String tile :
-        "BRAND CLOCK SESSION GRAPH POSITION KEYS TARGET ARMOR POTIONS COOLDOWNS TNT NEAR BAG SUPPLIES HELD MEAL ROUTE COMPASS PORTAL MODES BINDS MEDIA"
+        "BRAND CLOCK SESSION GRAPH POSITION KEYS TARGET ARMOR POTIONS COOLDOWNS TNT NEAR BAG SUPPLIES HELD MEAL ROUTE COMPASS PORTAL MODES BINDS MEDIA BOW INSPECT LIGHTS FRAMES"
             .split(" ")) {
       var route = Catalog.locate("tile" + tile, 0);
       assertEquals(10, route.section());
       assertTrue(order.add(route.order()));
       assertEquals(Catalog.groups(10).get(route.group()), route.name());
     }
-    assertEquals(22, order.size());
+    assertEquals(26, order.size());
     assertEquals("Виджеты HUD  /  Бой", Catalog.locate("tileTARGET", 0).label());
   }
 

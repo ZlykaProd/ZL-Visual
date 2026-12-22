@@ -151,7 +151,7 @@ public final class ZL implements ClientModInitializer {
                 Overlay.reticle(g, g.getScaledWindowWidth() / 2, g.getScaledWindowHeight() / 2, c);
             });
     reconnect.register();
-    LOG.info("ZL Visuals 1.7.1 • Fabric 1.21.11");
+    LOG.info("ZL Visuals 1.8.0 • Fabric 1.21.11");
   }
 
   private static void bind(String name, int code) {

@@ -136,6 +136,10 @@
   "key.zlvisuals.zl_timer": "Таймер",
   "key.zlvisuals.zl_command": "Быстрая команда",
   "key.zlvisuals.zl_music": "Музыка игры",
+  "key.zlvisuals.tileinspect": "Дальномер HUD",
+  "key.zlvisuals.tilelights": "Освещение HUD",
+  "key.zlvisuals.tileframes": "График FPS HUD",
+  "key.zlvisuals.tilebow": "Натяжение HUD",
   "key.zlvisuals.tilemedia": "Музыка HUD",
   "key.zlvisuals.zl_chunks": "Появление чанков",
   "key.zlvisuals.zl_pearl": "Камера жемчуга"

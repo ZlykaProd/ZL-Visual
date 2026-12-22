@@ -107,7 +107,7 @@ public final class Lobby {
     Face.print(g, "Visuals", x + 2 * r, y + r * .24f, r * .94f, true, 0xfff7f8ff);
     Face.print(
         g, "FABRIC    /    1.21.11", x + 2 * r + 1, y + r * 1.28f, r * .31f, true, 0xff9caedd);
-    Face.print(g, "ZL Visuals    1.7.1", 10, s.height - 14, 8, true, 0xffb3bcdd);
+    Face.print(g, "ZL Visuals    1.8.0", 10, s.height - 14, 8, true, 0xffb3bcdd);
     for (var e : s.children()) if (e instanceof Drawable d) d.render(g, mx, my, dt);
   }
 
