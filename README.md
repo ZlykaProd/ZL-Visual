@@ -1,6 +1,12 @@
 # ZL Visuals
 
-Клиентский мод для **Minecraft Java 1.21.11** на Fabric. Меню открывается **правым Shift** в игре. Интерфейс на русском языке.
+Клиентский мод для **Minecraft Java 26.2 и 1.21.11** на Fabric. Меню открывается **правым Shift** в игре. Интерфейс на русском языке.
+
+**[Скачать ZL Visuals 1.8.0 для Fabric 26.2](https://github.com/ZlykaProd/ZL-Visual/raw/refs/heads/main/dist/ZL-Visuals-1.8.0-mc26.2.jar)**
+
+Для 26.2 нужны Java 25, [Fabric Loader](https://fabricmc.net/use/installer/) 0.20.1 и [Fabric API 0.161.2+26.2](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.161.2+26.2/fabric-api-0.161.2+26.2.jar). Уберите старый JAR ZL Visuals из папки `mods` выбранного профиля и положите туда новую сборку и Fabric API. Сохраните резервную копию настроек перед переходом. [Перенос, исходники и сборка](fabric-26.2/README.md).
+
+[Меню в игре](docs/menu-26.2.png) · [Крылья и HUD в 26.2](docs/wings-26.2.png)
 
 **[Скачать ZL Visuals 1.8.0 для 1.21.11](https://github.com/ZlykaProd/ZL-Visual/raw/refs/heads/main/dist/ZL-Visuals-1.8.0-mc1.21.11.jar)**  ·  [Проверить SHA-256](dist/SHA256SUMS.txt)  ·  [Сборки GitHub Actions](https://github.com/ZlykaProd/ZL-Visual/actions/workflows/build.yml)
 
@@ -14,13 +20,12 @@
 
 | Профиль | Скачать | Требования |
 | --- | --- | --- |
-| Fabric 26.2 | [1.7.1 Preview 1](https://github.com/ZlykaProd/ZL-Visual/raw/refs/heads/main/dist/ZL-Visuals-1.7.1-preview.1-fabric-26.2.jar) | Java 25, Loader 0.20.1, [Fabric API 0.161.2+26.2](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.161.2+26.2/fabric-api-0.161.2+26.2.jar) |
 | Fabric 26.3 | [1.7.1 Preview 1](https://github.com/ZlykaProd/ZL-Visual/raw/refs/heads/main/dist/ZL-Visuals-1.7.1-preview.1-fabric-26.3.jar) | Java 25, Loader 0.20.1, [Fabric API 0.170.0+26.3](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.170.0+26.3/fabric-api-0.170.0+26.3.jar) |
 | Forge 1.21.11 | [1.7.1 Preview 1](https://github.com/ZlykaProd/ZL-Visual/raw/refs/heads/main/dist/ZL-Visuals-1.7.1-preview.1-forge-1.21.11.jar) | Java 21, Forge 61.2.6 |
 
 Установите **один JAR ZL Visuals** под свой профиль. В предварительные версии вошли шесть разделов настроек. Сканер, автоматизации, расширенный редактор HUD и полный обмен инвентарями остались в основной сборке. [Что доступно в Preview и как установить](ports/README.md).
 
-[Меню Fabric 26.2](docs/preview262-panel.png) · [Крылья в 26.2](docs/preview262-wings.png) · [Главное меню Fabric 26.3](docs/preview26.png) · [Палитра](docs/preview26-panel.png) · [Главное меню Forge 1.21.11](docs/preview-forge.png) · [Отдельный ресурспак Lite 8×8](dist/ZL-Lite-8x.zip)
+[Главное меню Fabric 26.3](docs/preview26.png) · [Палитра](docs/preview26-panel.png) · [Главное меню Forge 1.21.11](docs/preview-forge.png) · [Отдельный ресурспак Lite 8×8](dist/ZL-Lite-8x.zip)
 
 > **FunTime.** Не заходите на этот сервер с данной сборкой. [Правила FunTime](https://forum.funtime.su/thread865396) запрещают авто-рыбалку, поиск скрытых блоков с игровым преимуществом и неодобренные PvP-сборки. Отключение отдельных пунктов меню не означает разрешения на использование мода. Выберите одиночный мир или сервер, где эти функции разрешены.
 

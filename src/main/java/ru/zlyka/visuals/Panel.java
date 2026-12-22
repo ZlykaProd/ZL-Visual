@@ -2434,7 +2434,7 @@ final class Panel extends Screen {
     boolean flash = System.nanoTime() < until;
     if (flash) info = notification;
     label(g, Face.clip(info, 590, 14, false), LEFT, 562, 14, false, flash || alert ? WARN : MUTED);
-    label(g, "ZL   /   1.7", 856, 561, 14, true, SUB);
+    label(g, "ZL   /   1.8", 856, 561, 14, true, SUB);
     m.popMatrix();
   }
 }
